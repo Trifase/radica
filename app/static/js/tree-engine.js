@@ -2,7 +2,7 @@
  * Tree Visualization Engine (SVG + Pan/Zoom + Minimap)
  * Modes:
  *  - 'focus': MyHeritage-style Family & Pedigree view (coupled ancestors up, siblings + spouses & cousins across, descendants down)
- *  - 'fan': Interactive Ancestor Fan Chart (180°, 220°, 360°; 3-7 generations)
+ *  - 'fan': Interactive Ancestor Fan Chart (180°, 220°, 360°; 3-10 generations)
  *  - 'full': Full Genealogical Tree layout of all individuals & families
  */
 
@@ -86,6 +86,7 @@ window.TreeEngine = (function () {
       this.compactCards = false;
       this.fanAngle = 220; // 180, 220, 360
       this.fanGens = 5;
+      this.fanFullColor = true;
       this.surnameFilter = "";
       this.showCrossLinks = true;
 
@@ -250,7 +251,7 @@ window.TreeEngine = (function () {
     }
 
     zoomAtPoint(factor, clientX, clientY) {
-      const nextScale = Math.min(2.8, Math.max(0.025, this.scale * factor));
+      const nextScale = Math.min(5.0, Math.max(0.025, this.scale * factor));
       const actualFactor = nextScale / this.scale;
       this.tx = clientX - (clientX - this.tx) * actualFactor;
       this.ty = clientY - (clientY - this.ty) * actualFactor;
@@ -343,6 +344,13 @@ window.TreeEngine = (function () {
     }
 
     setData(tree, focusPersonId = null) {
+      if (tree && tree.individuals) {
+        for (const p of Object.values(tree.individuals)) {
+          if (!p.fullName) {
+            p.fullName = [p.givenName, p.surname].filter(Boolean).join(" ").trim() || "Sconosciuto";
+          }
+        }
+      }
       this.tree = tree;
       if (focusPersonId && tree.individuals[focusPersonId]) {
         this.focusPersonId = focusPersonId;
@@ -827,15 +835,47 @@ window.TreeEngine = (function () {
         ].join(" ");
       };
 
-      const getWedgeColor = (gen, index, isEmpty) => {
-        if (isEmpty) return "rgba(148, 163, 184, 0.08)";
+      const isLightTheme = document.documentElement.getAttribute("data-theme") === "light";
+      const fullColor = this.fanFullColor !== false;
+
+      const getBranchHue = (gen, index) => {
         const totalSlots = 1 << gen;
         const ratio = index / totalSlots;
-        const lightness = Math.min(38, 22 + gen * 2.5);
-        if (ratio < 0.25) return `hsl(217, 72%, ${lightness}%)`;
-        if (ratio < 0.5) return `hsl(168, 65%, ${lightness}%)`;
-        if (ratio < 0.75) return `hsl(32, 78%, ${lightness}%)`;
-        return `hsl(342, 68%, ${lightness}%)`;
+        if (ratio < 0.25) return 214;
+        if (ratio < 0.5) return 164;
+        if (ratio < 0.75) return 32;
+        return 342;
+      };
+
+      const getWedgeColor = (gen, index, isEmpty, isAiUnverified) => {
+        if (isEmpty) {
+          return isLightTheme ? "rgba(148, 163, 184, 0.11)" : "rgba(148, 163, 184, 0.08)";
+        }
+        if (!fullColor) {
+          if (isAiUnverified) {
+            return isLightTheme ? "#fffbeb" : "rgba(245, 158, 11, 0.14)";
+          }
+          return isLightTheme ? "#ffffff" : "#182235";
+        }
+        if (isAiUnverified) {
+          return isLightTheme ? "#fef3c7" : "rgba(245, 158, 11, 0.28)";
+        }
+        const hue = getBranchHue(gen, index);
+        if (isLightTheme) {
+          const sat = hue === 32 ? 85 : 74;
+          const lightness = Math.min(93, 83 + (gen - 1) * 1.15);
+          return `hsl(${hue}, ${sat}%, ${lightness}%)`;
+        }
+        const lightness = Math.min(38, 22 + gen * 2.0);
+        return `hsl(${hue}, 68%, ${lightness}%)`;
+      };
+
+      const getBorderAccentColor = (gen, index, isAiUnverified) => {
+        if (isAiUnverified) {
+          return isLightTheme ? "#d97706" : "#f59e0b";
+        }
+        const hue = getBranchHue(gen, index);
+        return isLightTheme ? `hsl(${hue}, 78%, 50%)` : `hsl(${hue}, 78%, 58%)`;
       };
 
       const slotMap = new Map();
@@ -884,32 +924,78 @@ window.TreeEngine = (function () {
           const isHighlighted =
             person && this.kinshipHighlight && this.kinshipHighlight.personIds.has(person.id);
           const isSelected = person && this.selectedPersonId === person.id;
+          const isAiUnverified = !!(
+            person &&
+            typeof person.notes === "string" &&
+            person.notes.includes("[DA VERIFICARE")
+          );
 
           wedgeG.setAttribute(
             "class",
             `fan-wedge ${person ? "occupied" : "empty-slot"} ${isSelected ? "selected" : ""} ${
               isHighlighted ? "kinship-active" : ""
-            }`
+            } ${isAiUnverified ? "ai-unverified" : ""}`
           );
 
+          const angleGap =
+            stepAngle > 1.2
+              ? Math.min(0.35, stepAngle * 0.12)
+              : stepAngle > 0.45
+              ? stepAngle * 0.08
+              : 0;
+          const wA1 = a1 + angleGap;
+          const wA2 = a2 - angleGap;
+          const accentThick = g >= 8 ? 4.5 : 6;
+
           const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          path.setAttribute("d", createWedgePath(r1, r2, a1 + 0.35, a2 - 0.35));
-          path.setAttribute("fill", getWedgeColor(g, i, !person));
+          path.setAttribute("d", createWedgePath(r1, r2, wA1, wA2));
+          path.setAttribute("fill", getWedgeColor(g, i, !person, isAiUnverified));
+          const defaultOccupiedStroke = isLightTheme
+            ? fullColor
+              ? "rgba(255,255,255,0.85)"
+              : "rgba(100,116,139,0.26)"
+            : fullColor
+            ? "rgba(255,255,255,0.16)"
+            : "rgba(148,163,184,0.24)";
+          const defaultEmptyStroke = isLightTheme
+            ? "rgba(100,116,139,0.22)"
+            : "rgba(148,163,184,0.12)";
           path.setAttribute(
             "stroke",
             isHighlighted
               ? "#fbbf24"
               : isSelected
-              ? "#60a5fa"
+              ? isLightTheme
+                ? "#0284c7"
+                : "#60a5fa"
+              : isAiUnverified
+              ? "#f59e0b"
               : person
-              ? "rgba(255,255,255,0.16)"
-              : "rgba(148,163,184,0.12)"
+              ? defaultOccupiedStroke
+              : defaultEmptyStroke
           );
-          path.setAttribute("stroke-width", isHighlighted || isSelected ? "2.5" : "1");
+          const baseStrokeW = g >= 8 ? "0.55" : g >= 6 ? "0.8" : "1";
+          path.setAttribute(
+            "stroke-width",
+            isHighlighted || isSelected ? "2.5" : isAiUnverified ? "1.6" : baseStrokeW
+          );
           wedgeG.appendChild(path);
+
+          if (person && !fullColor) {
+            const accentPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            accentPath.setAttribute("class", "fan-wedge-accent");
+            accentPath.setAttribute("d", createWedgePath(r2 - accentThick, r2, wA1, wA2));
+            accentPath.setAttribute("fill", getBorderAccentColor(g, i, isAiUnverified));
+            accentPath.setAttribute("pointer-events", "none");
+            wedgeG.appendChild(accentPath);
+          }
 
           if (person) {
             this.nodePositions.set(person.id, { x: centerPt.x, y: centerPt.y, w: 60, h: 40 });
+
+            const textCenterPt = !fullColor
+              ? polarToCartesian(0, 0, (r1 + (r2 - accentThick)) / 2, midA)
+              : centerPt;
 
             const textG = document.createElementNS("http://www.w3.org/2000/svg", "g");
             let rot = midA;
@@ -921,16 +1007,33 @@ window.TreeEngine = (function () {
             }
             textG.setAttribute(
               "transform",
-              `translate(${centerPt.x.toFixed(1)}, ${centerPt.y.toFixed(1)}) rotate(${rot.toFixed(1)})`
+              `translate(${textCenterPt.x.toFixed(1)}, ${textCenterPt.y.toFixed(1)}) rotate(${rot.toFixed(1)})`
             );
 
-            const maxChars = g <= 2 ? 22 : g === 3 ? 18 : g === 4 ? 14 : 11;
+            const fullName = (
+              person.fullName ||
+              [person.givenName, person.surname].filter(Boolean).join(" ") ||
+              "Sconosciuto"
+            ).trim();
+            const maxChars = g <= 2 ? 22 : g === 3 ? 18 : g === 4 ? 14 : g <= 7 ? 12 : 14;
             const dispName =
-              person.fullName.length > maxChars
-                ? person.fullName.slice(0, maxChars - 1) + "…"
-                : person.fullName;
+              fullName.length > maxChars
+                ? fullName.slice(0, maxChars - 1) + "…"
+                : fullName;
 
-            const fontSize = g <= 2 ? 11.5 : g === 3 ? 10 : g === 4 ? 8.8 : 7.5;
+            const fontSizeMap = {
+              1: 11.5,
+              2: 11.5,
+              3: 10,
+              4: 8.8,
+              5: 7.5,
+              6: 6.4,
+              7: 5.4,
+              8: 4.5,
+              9: 3.7,
+              10: 3.0,
+            };
+            const fontSize = fontSizeMap[g] || 3.0;
             const years = getLifeYears(person);
 
             let innerSvg = `
@@ -2970,10 +3073,19 @@ window.TreeEngine = (function () {
         `;
 
         let mrcaBadgeMarkup = "";
+        const isAiUnverified = typeof p.notes === "string" && p.notes.includes("[DA VERIFICARE");
         if (isMrca) {
           mrcaBadgeMarkup = `
             <rect x="10" y="-11" width="104" height="19" rx="9.5" class="mrca-badge-rect" />
             <text x="62" y="2" text-anchor="middle" class="mrca-badge-text">★ Antenato Comune</text>
+          `;
+        } else if (isAiUnverified) {
+          mrcaBadgeMarkup = `
+            <g class="ai-verify-badge">
+              <title>Trovato automaticamente nell'Archivio di Palma di Montechiaro — rimuovi [DA VERIFICARE] dalle note dopo il controllo</title>
+              <rect x="10" y="-11" width="96" height="18" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.3" />
+              <text x="58" y="1.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">✦ Da verificare</text>
+            </g>
           `;
         }
 

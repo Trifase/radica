@@ -939,8 +939,12 @@ body {
   transition: opacity 0.15s;
 }
 
-.fan-wedge:hover path {
+.fan-wedge:hover path:not(.fan-wedge-accent) {
   filter: brightness(1.18);
+}
+
+:root[data-theme="light"] .fan-wedge:hover path:not(.fan-wedge-accent) {
+  filter: brightness(0.95);
 }
 
 .fan-text-name {
@@ -953,6 +957,14 @@ body {
   fill: rgba(248, 250, 252, 0.78);
   font-weight: 500;
   pointer-events: none;
+}
+
+:root[data-theme="light"] .fan-text-name {
+  fill: #0f172a;
+}
+
+:root[data-theme="light"] .fan-text-years {
+  fill: rgba(15, 23, 42, 0.72);
 }
 
 .fan-empty-plus {

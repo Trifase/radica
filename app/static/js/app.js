@@ -94,6 +94,11 @@
   async function loadTreeData(initial = false) {
     try {
       const data = await apiCall("/api/tree");
+      for (const p of Object.values(data.individuals || {})) {
+        if (!p.fullName) {
+          p.fullName = [p.givenName, p.surname].filter(Boolean).join(" ").trim() || "Sconosciuto";
+        }
+      }
       treeData = data;
       updateHeaderStats();
       populateSurnameFilter();
@@ -176,6 +181,7 @@
       viewOptionsBar.classList.remove("hidden");
       canvasControls.classList.remove("hidden");
       visualizer.mode = mode;
+      syncToolbarOptionsToVisualizer();
       if (reRender) {
         visualizer.render(true);
       }
@@ -343,7 +349,32 @@
     });
   }
 
+  function syncToolbarOptionsToVisualizer() {
+    if (!visualizer) return;
+    const ancEl = document.getElementById("opt-ancestor-gens");
+    const descEl = document.getElementById("opt-descendant-gens");
+    const sibEl = document.getElementById("opt-show-siblings");
+    const fanGensEl = document.getElementById("opt-fan-gens");
+    const fanAngleEl = document.getElementById("opt-fan-angle");
+    const fanFullColorEl = document.getElementById("opt-fan-full-color");
+    const surnameEl = document.getElementById("opt-surname-filter");
+    const crossLinksEl = document.getElementById("opt-cross-links");
+    const compactEl = document.getElementById("opt-compact-cards");
+
+    if (ancEl) visualizer.ancestorGens = parseInt(ancEl.value, 10) || 4;
+    if (descEl) visualizer.descendantGens = parseInt(descEl.value, 10) || 4;
+    if (sibEl) visualizer.showSiblings = sibEl.checked;
+    if (fanGensEl) visualizer.fanGens = parseInt(fanGensEl.value, 10) || 5;
+    if (fanAngleEl) visualizer.fanAngle = parseInt(fanAngleEl.value, 10) || 220;
+    if (fanFullColorEl) visualizer.fanFullColor = fanFullColorEl.checked;
+    if (surnameEl) visualizer.surnameFilter = surnameEl.value || "";
+    if (crossLinksEl) visualizer.showCrossLinks = crossLinksEl.checked;
+    if (compactEl) visualizer.compactCards = compactEl.checked;
+  }
+
   function bindToolbarEvents() {
+    syncToolbarOptionsToVisualizer();
+
     document.getElementById("opt-ancestor-gens").addEventListener("change", (e) => {
       visualizer.ancestorGens = parseInt(e.target.value, 10);
       visualizer.render(false);
@@ -368,6 +399,14 @@
       visualizer.fanAngle = parseInt(e.target.value, 10);
       visualizer.render(false);
     });
+
+    const fanFullColorCheckbox = document.getElementById("opt-fan-full-color");
+    if (fanFullColorCheckbox) {
+      fanFullColorCheckbox.addEventListener("change", (e) => {
+        visualizer.fanFullColor = e.target.checked;
+        visualizer.render(false);
+      });
+    }
 
     document.getElementById("opt-surname-filter").addEventListener("change", (e) => {
       visualizer.surnameFilter = e.target.value;
