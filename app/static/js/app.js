@@ -408,6 +408,25 @@
       });
     }
 
+    const exportFanPngBtn = document.getElementById("export-fan-png-btn");
+    if (exportFanPngBtn) {
+      exportFanPngBtn.addEventListener("click", async () => {
+        const origLabel = exportFanPngBtn.textContent;
+        exportFanPngBtn.disabled = true;
+        exportFanPngBtn.textContent = "⏳ Generazione PNG…";
+        try {
+          const info = await visualizer.exportFanChartPNG({ dpi: 600 });
+          showToast(`PNG salvato (${info.width}×${info.height} px · ${info.dpi} DPI)`);
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || "Errore durante l'esportazione PNG", true);
+        } finally {
+          exportFanPngBtn.disabled = false;
+          exportFanPngBtn.textContent = origLabel;
+        }
+      });
+    }
+
     document.getElementById("opt-surname-filter").addEventListener("change", (e) => {
       visualizer.surnameFilter = e.target.value;
       visualizer.render(true);

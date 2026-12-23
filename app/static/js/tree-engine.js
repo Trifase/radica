@@ -3386,6 +3386,162 @@ window.TreeEngine = (function () {
         ctx.strokeRect(vx1, vy1, vw, vh);
       }
     }
+
+    async exportFanChartPNG({ dpi = 600 } = {}) {
+      if (this.mode !== "fan" || !this.svg || !this.nodesLayer) {
+        throw new Error("Passa alla vista Ventaglio per esportare.");
+      }
+
+      const bbox = this.nodesLayer.getBBox();
+      if (!bbox || !bbox.width || !bbox.height) {
+        throw new Error("Ventaglio vuoto.");
+      }
+
+      // A4 @ 600 DPI = 7016 x 4961 px (297 x 210 mm)
+      const scaleFactor = dpi / 600;
+      const a4Long = Math.round(7016 * scaleFactor);
+      const a4Short = Math.round(4961 * scaleFactor);
+      const aspect = bbox.width / bbox.height;
+
+      let targetW, targetH, marginPx;
+      if (aspect >= 1.15) {
+        // 180° / 220° fan -> A4 landscape
+        targetW = a4Long;
+        targetH = a4Short;
+        marginPx = Math.round(180 * scaleFactor);
+      } else {
+        // 360° wheel -> full A4 short-edge square (210 x 210 mm @ 600 DPI)
+        targetW = a4Short;
+        targetH = a4Short;
+        marginPx = Math.round(150 * scaleFactor);
+      }
+
+      const availW = targetW - marginPx * 2;
+      const availH = targetH - marginPx * 2;
+      const fitScale = Math.min(availW / bbox.width, availH / bbox.height);
+      const vbW = targetW / fitScale;
+      const vbH = targetH / fitScale;
+      const vbX = bbox.x - (vbW - bbox.width) / 2;
+      const vbY = bbox.y - (vbH - bbox.height) / 2;
+
+      const rootStyle = getComputedStyle(document.documentElement);
+      const isLightTheme = document.documentElement.getAttribute("data-theme") === "light";
+      const bgCanvas = isLightTheme
+        ? "#ffffff"
+        : rootStyle.getPropertyValue("--bg-canvas").trim() || "#0b1120";
+      const bgSurface = rootStyle.getPropertyValue("--bg-surface-solid").trim() || (isLightTheme ? "#ffffff" : "#111827");
+      const accent = rootStyle.getPropertyValue("--accent").trim() || "#38bdf8";
+      const textPrimary = rootStyle.getPropertyValue("--text-primary").trim() || (isLightTheme ? "#0f172a" : "#f8fafc");
+      const textSecondary = rootStyle.getPropertyValue("--text-secondary").trim() || (isLightTheme ? "#475569" : "#94a3b8");
+      const textMuted = rootStyle.getPropertyValue("--text-muted").trim() || "#64748b";
+
+      const clone = this.svg.cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", String(targetW));
+      clone.setAttribute("height", String(targetH));
+      clone.setAttribute("viewBox", `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
+
+      const clonedViewport = clone.querySelector(".tree-viewport");
+      if (clonedViewport) {
+        clonedViewport.removeAttribute("transform");
+        clonedViewport.style.transition = "";
+      }
+
+      const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      styleEl.textContent = `
+        text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .fan-text-name { fill: ${isLightTheme ? "#0f172a" : "#f8fafc"}; font-weight: 600; }
+        .fan-text-years { fill: ${isLightTheme ? "rgba(15, 23, 42, 0.72)" : "rgba(248, 250, 252, 0.78)"}; font-weight: 500; }
+        .fan-empty-plus { fill: ${textMuted}; font-size: 9.5px; font-weight: 600; opacity: 0.45; }
+        .fan-center-circle { fill: ${bgSurface}; stroke: ${accent}; stroke-width: 3px; }
+        .fan-center-given { fill: ${textPrimary}; font-weight: 700; }
+        .fan-center-surname { fill: ${accent}; font-weight: 700; }
+        .fan-center-years { fill: ${textSecondary}; }
+      `;
+      clone.insertBefore(styleEl, clone.firstChild);
+
+      const svgStr = new XMLSerializer().serializeToString(clone);
+      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+      const svgUrl = URL.createObjectURL(svgBlob);
+
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("Errore nel rendering SVG per l'esportazione."));
+          image.src = svgUrl;
+        });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = bgCanvas;
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const rawBlob = await new Promise((resolve, reject) => {
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Errore generazione PNG."))), "image/png");
+        });
+
+        // Embed PNG pHYs chunk so print software sees exact 600 DPI
+        const rawBytes = new Uint8Array(await rawBlob.arrayBuffer());
+        const pngWithDpi = injectPngDpi(rawBytes, dpi);
+        const finalBlob = new Blob([pngWithDpi], { type: "image/png" });
+
+        const fp = this.tree?.individuals?.[this.focusPersonId];
+        const safeName = (fp?.fullName || "antenati")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9]+/g, "_")
+          .replace(/^_|_$/g, "");
+        const filename = `ventaglio_${safeName}_${this.fanGens}gen_${this.fanAngle}deg_${dpi}dpi.png`;
+
+        const dlUrl = URL.createObjectURL(finalBlob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 4000);
+
+        return { width: targetW, height: targetH, dpi, filename };
+      } finally {
+        URL.revokeObjectURL(svgUrl);
+      }
+    }
+  }
+
+  function injectPngDpi(pngBytes, dpi) {
+    // Insert 21-byte pHYs chunk right after 8-byte PNG signature + 25-byte IHDR chunk
+    if (pngBytes.length < 33) return pngBytes;
+    const ppm = Math.round(dpi / 0.0254);
+    const chunk = new Uint8Array(21);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, 9, false); // data length = 9
+    chunk[4] = 0x70; // 'p'
+    chunk[5] = 0x48; // 'H'
+    chunk[6] = 0x59; // 'Y'
+    chunk[7] = 0x73; // 's'
+    view.setUint32(8, ppm, false);  // pixels per meter X
+    view.setUint32(12, ppm, false); // pixels per meter Y
+    chunk[16] = 1; // unit = meter
+
+    let crc = 0xffffffff;
+    for (let i = 4; i < 17; i++) {
+      crc ^= chunk[i];
+      for (let j = 0; j < 8; j++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+      }
+    }
+    view.setUint32(17, (crc ^ 0xffffffff) >>> 0, false);
+
+    const out = new Uint8Array(pngBytes.length + chunk.length);
+    out.set(pngBytes.subarray(0, 33), 0);
+    out.set(chunk, 33);
+    out.set(pngBytes.subarray(33), 33 + chunk.length);
+    return out;
   }
 
   return {
