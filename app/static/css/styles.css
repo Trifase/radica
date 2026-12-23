@@ -1377,12 +1377,38 @@ body.read-only-mode #drawer-verify-btn {
   min-width: 0;
 }
 
+.drawer-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
 .drawer-title-info h2 {
   font-size: 16.5px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.drawer-gedcom-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.drawer-gedcom-id:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .drawer-subtitle {

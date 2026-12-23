@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=2.7" />
+  <link rel="stylesheet" href="/css/styles.css?v=2.8" />
 </head>
 <body>
   <!-- TOP HEADER (ROW 1: BRAND, SEARCH, USER & THEME) -->
@@ -30,7 +30,7 @@
         <input
           type="search"
           id="global-search"
-          placeholder="Cerca nome, cognome, luogo, anno... (Ctrl+K)"
+          placeholder="Cerca nome, cognome, luogo, anno, ID... (Ctrl+K)"
           autocomplete="off"
           enterkeyhint="search"
         />
@@ -325,7 +325,10 @@
         <div class="drawer-person-summary">
           <div id="drawer-avatar" class="drawer-avatar" title="Clicca per vedere o cambiare la foto"></div>
           <div class="drawer-title-info">
-            <h2 id="drawer-full-name">Nome Persona</h2>
+            <div class="drawer-name-row">
+              <h2 id="drawer-full-name">Nome Persona</h2>
+              <button type="button" id="drawer-gedcom-id" class="drawer-gedcom-id" title="ID GEDCOM — clicca per copiare"></button>
+            </div>
             <p id="drawer-life-summary" class="drawer-subtitle">—</p>
             <div class="drawer-quick-pills">
               <button id="drawer-focus-btn" class="mini-pill-btn primary" title="Centra l'albero su questa persona">
@@ -741,6 +744,6 @@
 
   <script src="/js/kinship.js?v=1.7"></script>
   <script src="/js/tree-engine.js?v=2.6"></script>
-  <script src="/js/app.js?v=2.6"></script>
+  <script src="/js/app.js?v=2.8"></script>
 </body>
 </html>

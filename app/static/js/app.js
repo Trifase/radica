@@ -350,16 +350,22 @@
   // =========================================================================
   // SEARCH & KEYBOARD SHORTCUTS
   // =========================================================================
+  function formatGedcomId(id) {
+    return String(id || "").replace(/^@+|@+$/g, "");
+  }
+
   function searchPeople(query, limit = 25) {
     if (!treeData || !query.trim()) return [];
-    const tokens = query
-      .toLowerCase()
-      .trim()
-      .split(/\s+/);
+    const rawTrim = query.trim().toLowerCase();
+    const cleanQueryId = rawTrim.replace(/^@+|@+$/g, "");
+    const tokens = rawTrim.split(/\s+/);
 
     const results = [];
     for (const p of Object.values(treeData.individuals)) {
+      const cleanId = formatGedcomId(p.id);
       const hay = [
+        p.id,
+        cleanId,
         p.fullName,
         p.givenName,
         p.surname,
@@ -379,7 +385,14 @@
       }
     }
 
-    results.sort((a, b) => a.fullName.localeCompare(b.fullName));
+    results.sort((a, b) => {
+      const aId = formatGedcomId(a.id).toLowerCase();
+      const bId = formatGedcomId(b.id).toLowerCase();
+      const aExact = aId === cleanQueryId ? 0 : aId.startsWith(cleanQueryId) ? 1 : 2;
+      const bExact = bId === cleanQueryId ? 0 : bId.startsWith(cleanQueryId) ? 1 : 2;
+      if (aExact !== bExact) return aExact - bExact;
+      return a.fullName.localeCompare(b.fullName);
+    });
     return results.slice(0, limit);
   }
 
@@ -406,7 +419,8 @@
             const years = window.TreeEngine.getLifeYears(p);
             const place = p.birth?.place || p.death?.place || "";
             const avatar = renderAvatarHtml(p, "res-avatar");
-            const metaParts = [years, place ? "📍 " + place : ""].filter(Boolean);
+            const cleanId = formatGedcomId(p.id);
+            const metaParts = [cleanId, years, place ? "📍 " + place : ""].filter(Boolean);
             return `
               <div class="search-result-item" data-pid="${p.id}">
                 ${avatar}
@@ -1109,6 +1123,18 @@
     if (!p) return;
 
     drawerFullName.textContent = p.fullName;
+    const gedIdEl = document.getElementById("drawer-gedcom-id");
+    if (gedIdEl) {
+      const cleanId = formatGedcomId(p.id);
+      gedIdEl.textContent = cleanId;
+      gedIdEl.onclick = () => {
+        if (navigator.clipboard && cleanId) {
+          navigator.clipboard.writeText(cleanId).then(() => {
+            showToast(`ID ${cleanId} copiato`);
+          }).catch(() => {});
+        }
+      };
+    }
     const years = window.TreeEngine.getLifeYears(p);
     const summaryParts = [years, p.occupation].filter(Boolean);
     drawerLifeSummary.textContent = summaryParts.join(" • ") || "—";
@@ -1807,6 +1833,8 @@
       const tokens = q.split(/\s+/);
       list = list.filter((p) => {
         const hay = [
+          p.id,
+          formatGedcomId(p.id),
           p.fullName,
           p.marriedSurname,
           p.birth?.place,
