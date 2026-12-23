@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=2.6" />
+  <link rel="stylesheet" href="/css/styles.css?v=2.7" />
 </head>
 <body>
-  <!-- TOP HEADER -->
+  <!-- TOP HEADER (ROW 1: BRAND, SEARCH, USER & THEME) -->
   <header class="topbar">
     <div class="topbar-brand">
       <div class="brand-logo" title="Ràdica — Albero Genealogico">🌿</div>
@@ -23,6 +23,47 @@
       </div>
     </div>
 
+    <!-- INSTANT SEARCH -->
+    <div id="search-wrapper" class="search-wrapper">
+      <div class="search-input-box">
+        <span class="search-icon">🔍</span>
+        <input
+          type="search"
+          id="global-search"
+          placeholder="Cerca nome, cognome, luogo, anno... (Ctrl+K)"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
+        <button id="clear-search-btn" class="search-clear hidden" type="button" title="Pulisci">✕</button>
+        <button id="mobile-search-close" class="mobile-search-close" type="button" aria-label="Chiudi ricerca">Annulla</button>
+      </div>
+      <div id="search-results-dropdown" class="search-dropdown hidden"></div>
+    </div>
+
+    <!-- USER / SSO / THEME CONTROLS -->
+    <div class="topbar-user-area">
+      <div id="sso-user-bar" class="user-bar hidden">
+        <span id="sso-user-name" class="user-bar-name"></span>
+        <span id="sso-user-role" class="user-role-badge"></span>
+        <a id="sso-manage-users-btn" href="#" target="_blank" rel="noopener" class="action-btn hidden" title="Gestisci utenti e ruoli in Authentik">
+          <span>👥</span>
+          <span class="btn-label"> Utenti</span>
+        </a>
+        <a id="sso-logout-btn" href="/outpost.goauthentik.io/sign_out" class="icon-btn" title="Esci">🚪</a>
+      </div>
+      <button id="theme-toggle-btn" class="icon-btn" title="Cambia tema Chiaro/Scuro">🌙</button>
+    </div>
+
+    <!-- MOBILE HEADER ACTIONS (visible only on mobile) -->
+    <div class="mobile-topbar-actions">
+      <button id="mobile-search-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Cerca persona" title="Cerca">🔍</button>
+      <button id="mobile-options-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Opzioni vista" title="Opzioni vista">⚙️</button>
+      <button id="mobile-menu-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Menu azioni" title="Menu">⋯</button>
+    </div>
+  </header>
+
+  <!-- SECONDARY BAR (ROW 2: VIEW MODES & TREE TOOLS) -->
+  <div class="subbar">
     <!-- VIEW MODE SWITCHER -->
     <nav class="mode-switcher" aria-label="Modalità di visualizzazione">
       <button class="mode-btn active" data-mode="focus" title="Albero concentrato su una persona (Antenati + Discendenti)">
@@ -52,31 +93,7 @@
       </button>
     </nav>
 
-    <!-- INSTANT SEARCH -->
-    <div id="search-wrapper" class="search-wrapper">
-      <div class="search-input-box">
-        <span class="search-icon">🔍</span>
-        <input
-          type="search"
-          id="global-search"
-          placeholder="Cerca nome, cognome, luogo, anno... (Ctrl+K)"
-          autocomplete="off"
-          enterkeyhint="search"
-        />
-        <button id="clear-search-btn" class="search-clear hidden" type="button" title="Pulisci">✕</button>
-        <button id="mobile-search-close" class="mobile-search-close" type="button" aria-label="Chiudi ricerca">Annulla</button>
-      </div>
-      <div id="search-results-dropdown" class="search-dropdown hidden"></div>
-    </div>
-
-    <!-- MOBILE HEADER ACTIONS (visible only on mobile) -->
-    <div class="mobile-topbar-actions">
-      <button id="mobile-search-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Cerca persona" title="Cerca">🔍</button>
-      <button id="mobile-options-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Opzioni vista" title="Opzioni vista">⚙️</button>
-      <button id="mobile-menu-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Menu azioni" title="Menu">⋯</button>
-    </div>
-
-    <!-- TOP ACTIONS -->
+    <!-- TREE ACTIONS -->
     <div class="topbar-actions">
       <button id="toggle-kinship-btn" class="action-btn kinship-trigger-btn" title="Evidenzia la linea che lega due persone">
         <span>🔗</span>
@@ -94,18 +111,8 @@
         <span>📤</span>
         <span class="btn-label"> Esporta .GED</span>
       </a>
-      <div id="sso-user-bar" class="user-bar hidden">
-        <span id="sso-user-name" class="user-bar-name"></span>
-        <span id="sso-user-role" class="user-role-badge"></span>
-        <a id="sso-manage-users-btn" href="#" target="_blank" rel="noopener" class="action-btn hidden" title="Gestisci utenti e ruoli in Authentik">
-          <span>👥</span>
-          <span class="btn-label"> Utenti</span>
-        </a>
-        <a id="sso-logout-btn" href="/outpost.goauthentik.io/sign_out" class="icon-btn" title="Esci">🚪</a>
-      </div>
-      <button id="theme-toggle-btn" class="icon-btn" title="Cambia tema Chiaro/Scuro">🌙</button>
     </div>
-  </header>
+  </div>
 
   <!-- MAIN WORKSPACE -->
   <main class="workspace">

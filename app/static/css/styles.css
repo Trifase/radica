@@ -81,17 +81,38 @@ body {
   display: none !important;
 }
 
-/* TOP HEADER */
+/* TOP HEADER (ROW 1: BRAND, SEARCH, USER/THEME) */
 .topbar {
-  height: 62px;
+  height: 54px;
   background: var(--bg-surface-solid);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 18px;
+  gap: 18px;
+  z-index: 42;
+  flex-shrink: 0;
+}
+
+.topbar-user-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* SECONDARY BAR (ROW 2: VIEW MODES & TREE TOOLS) */
+.subbar {
+  height: 46px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
   gap: 14px;
-  z-index: 40;
+  z-index: 38;
   flex-shrink: 0;
 }
 
@@ -168,7 +189,8 @@ body {
 .search-wrapper {
   position: relative;
   flex: 1;
-  max-width: 350px;
+  max-width: 500px;
+  min-width: 220px;
 }
 
 .search-input-box {
@@ -1187,8 +1209,6 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border-color);
 }
 
 .user-bar-name {
@@ -2319,10 +2339,11 @@ body.read-only-mode #drawer-verify-btn {
 }
 
 /* =========================================================================
-   RESPONSIVE: TABLET (<= 1180px)
+   RESPONSIVE: TABLET (<= 1040px)
    ========================================================================= */
-@media (max-width: 1180px) {
-  .topbar {
+@media (max-width: 1040px) {
+  .topbar,
+  .subbar {
     padding: 0 12px;
     gap: 10px;
   }
@@ -2402,9 +2423,19 @@ body.read-only-mode #drawer-verify-btn {
     text-overflow: ellipsis;
   }
 
-  /* Hide desktop actions on mobile (moved into bottom sheet) */
-  .topbar-actions {
+  /* Hide desktop actions & user area on mobile (moved into bottom sheet) */
+  .topbar-actions,
+  .topbar-user-area {
     display: none;
+  }
+
+  /* Collapse secondary bar container on mobile while keeping fixed bottom mode-switcher */
+  .subbar {
+    height: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
   }
 
   /* Show compact mobile header buttons */
