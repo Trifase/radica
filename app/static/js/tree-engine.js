@@ -15,6 +15,37 @@ window.TreeEngine = (function () {
   const SIBLING_GAP_X = 34;
   const SPOUSE_GAP_X = 68;
 
+  let _measureCtx = null;
+  function measureTextWidth(text, fontSize, fontWeight = 600) {
+    if (!text) return 0;
+    if (!_measureCtx) {
+      const c = document.createElement("canvas");
+      _measureCtx = c.getContext("2d");
+    }
+    _measureCtx.font = `${fontWeight} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    return _measureCtx.measureText(text).width;
+  }
+
+  function splitNameTwoLines(person, fullName) {
+    const given = (person?.givenName || "").trim();
+    const surname = (person?.surname || "").trim();
+    if (given && surname) return [given, surname];
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    if (parts.length <= 1) return [fullName];
+    let bestIdx = 1;
+    let bestDiff = Infinity;
+    for (let i = 1; i < parts.length; i++) {
+      const l1 = parts.slice(0, i).join(" ");
+      const l2 = parts.slice(i).join(" ");
+      const diff = Math.abs(l1.length - l2.length);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return [parts.slice(0, bestIdx).join(" "), parts.slice(bestIdx).join(" ")];
+  }
+
   function escapeXml(unsafe) {
     if (!unsafe) return "";
     return String(unsafe)
@@ -157,6 +188,47 @@ window.TreeEngine = (function () {
       this.viewport.appendChild(this.badgesLayer);
 
       this.container.appendChild(this.svg);
+
+      this.fanTooltip = document.createElement("div");
+      this.fanTooltip.className = "fan-tooltip";
+      this.fanTooltip.setAttribute("aria-hidden", "true");
+      this.container.appendChild(this.fanTooltip);
+    }
+
+    _showFanTooltip(e, fullName, years, gen) {
+      if (!this.fanTooltip || this.isPanning) return;
+      this.fanTooltip.innerHTML = `
+        <div class="fan-tooltip-header">
+          <span class="fan-tooltip-name">${escapeXml(fullName)}</span>
+          <span class="fan-tooltip-gen">Gen. ${gen}</span>
+        </div>
+        ${years ? `<div class="fan-tooltip-years">${escapeXml(years)}</div>` : ""}
+      `;
+      this.fanTooltip.classList.add("visible");
+      this._positionFanTooltip(e);
+    }
+
+    _positionFanTooltip(e) {
+      if (!this.fanTooltip || !this.fanTooltip.classList.contains("visible")) return;
+      const rect = this.container.getBoundingClientRect();
+      const ttW = this.fanTooltip.offsetWidth || 180;
+      const ttH = this.fanTooltip.offsetHeight || 48;
+      let left = e.clientX - rect.left + 14;
+      let top = e.clientY - rect.top - ttH - 10;
+      if (left + ttW > rect.width - 10) {
+        left = e.clientX - rect.left - ttW - 14;
+      }
+      if (left < 10) left = 10;
+      if (top < 10) {
+        top = e.clientY - rect.top + 16;
+      }
+      this.fanTooltip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    }
+
+    _hideFanTooltip() {
+      if (this.fanTooltip) {
+        this.fanTooltip.classList.remove("visible");
+      }
     }
 
     _bindEvents() {
@@ -176,6 +248,7 @@ window.TreeEngine = (function () {
         const dy = e.clientY - this.panStartY - this.ty;
         if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
           this.panMoved = true;
+          this._hideFanTooltip();
         }
         this.tx = e.clientX - this.panStartX;
         this.ty = e.clientY - this.panStartY;
@@ -395,6 +468,7 @@ window.TreeEngine = (function () {
       this.nodesLayer.innerHTML = "";
       if (this.badgesLayer) this.badgesLayer.innerHTML = "";
       this.nodePositions.clear();
+      this._hideFanTooltip();
 
       if (this.mode === "fan") {
         this._renderFanChart();
@@ -806,9 +880,31 @@ window.TreeEngine = (function () {
       const totalAngleDeg = this.fanAngle || 220;
       const startAngleDeg = -90 - totalAngleDeg / 2;
       const innerR = 78;
-      const ringW = 68;
 
       const degToRad = (d) => (d * Math.PI) / 180;
+
+      // Progressive ring widths: wider radial rings for gen 4+ so full names fit without ellipsis
+      const getRingWidth = (g) => {
+        const stepA = totalAngleDeg / (1 << g);
+        const isTangential = g <= 3 && stepA > 22;
+        if (isTangential) {
+          return g === 1 ? 72 : g === 2 ? 76 : 80;
+        }
+        if (g === 3) return 100;
+        if (g === 4) return 108;
+        if (g === 5) return 116;
+        if (g === 6) return 124;
+        if (g === 7) return 128;
+        if (g === 8) return 126;
+        if (g === 9) return 122;
+        return 116;
+      };
+
+      const ringRadii = [{ r1: 0, r2: innerR }];
+      for (let g = 1; g <= maxGen; g++) {
+        const prevR2 = ringRadii[g - 1].r2;
+        ringRadii[g] = { r1: prevR2, r2: prevR2 + getRingWidth(g) };
+      }
 
       const polarToCartesian = (cx, cy, r, angleDeg) => {
         const rad = degToRad(angleDeg);
@@ -903,8 +999,7 @@ window.TreeEngine = (function () {
 
       for (let g = 1; g <= maxGen; g++) {
         const count = 1 << g;
-        const r1 = innerR + (g - 1) * ringW;
-        const r2 = innerR + g * ringW;
+        const { r1, r2 } = ringRadii[g];
         const stepAngle = totalAngleDeg / count;
 
         for (let i = 0; i < count; i++) {
@@ -993,13 +1088,14 @@ window.TreeEngine = (function () {
           if (person) {
             this.nodePositions.set(person.id, { x: centerPt.x, y: centerPt.y, w: 60, h: 40 });
 
-            const textCenterPt = !fullColor
-              ? polarToCartesian(0, 0, (r1 + (r2 - accentThick)) / 2, midA)
-              : centerPt;
+            const effectiveR2 = !fullColor ? r2 - accentThick : r2;
+            const textMidR = (r1 + effectiveR2) / 2;
+            const textCenterPt = polarToCartesian(0, 0, textMidR, midA);
 
             const textG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            const isTangential = g <= 3 && stepAngle > 22;
             let rot = midA;
-            if (g <= 3 && stepAngle > 22) {
+            if (isTangential) {
               rot = midA + 90;
               if (rot > 90 && rot < 270) rot += 180;
             } else {
@@ -1015,40 +1111,112 @@ window.TreeEngine = (function () {
               [person.givenName, person.surname].filter(Boolean).join(" ") ||
               "Sconosciuto"
             ).trim();
-            const maxChars = g <= 2 ? 22 : g === 3 ? 18 : g === 4 ? 14 : g <= 7 ? 12 : 14;
-            const dispName =
-              fullName.length > maxChars
-                ? fullName.slice(0, maxChars - 1) + "…"
-                : fullName;
-
-            const fontSizeMap = {
-              1: 11.5,
-              2: 11.5,
-              3: 10,
-              4: 8.8,
-              5: 7.5,
-              6: 6.4,
-              7: 5.4,
-              8: 4.5,
-              9: 3.7,
-              10: 3.0,
-            };
-            const fontSize = fontSizeMap[g] || 3.0;
             const years = getLifeYears(person);
+            const showYears = !!(years && g <= 4);
 
-            let innerSvg = `
-              <text class="fan-text-name" y="${years && g <= 4 ? -4 : 3}" font-size="${fontSize}" text-anchor="middle">${escapeXml(
-              dispName
-            )}</text>
-            `;
-            if (years && g <= 4) {
-              innerSvg += `<text class="fan-text-years" y="9" font-size="${
-                fontSize - 1.5
-              }" text-anchor="middle">${escapeXml(years)}</text>`;
+            const radialThick = effectiveR2 - r1;
+            const wedgeAngleRad = degToRad(Math.max(0.05, wA2 - wA1));
+            const innerArc = r1 * wedgeAngleRad;
+            const midArc = textMidR * wedgeAngleRad;
+
+            const availW = isTangential
+              ? Math.max(24, Math.min(midArc * 0.86, innerArc * 1.02) - 10)
+              : Math.max(24, radialThick - 14);
+            const availH = isTangential
+              ? Math.max(16, radialThick - 12)
+              : Math.max(2.6, innerArc * 0.88);
+
+            const baseFontMap = {
+              1: 13,
+              2: 12,
+              3: 11,
+              4: 10.5,
+              5: 9.6,
+              6: 8.4,
+              7: 7.2,
+              8: 5.8,
+              9: 4.5,
+              10: 3.2,
+            };
+            const baseFs = baseFontMap[g] || 3.2;
+
+            // Evaluate 1-line vs 2-line (Nome / Cognome) fit without truncation
+            const w1At10 = Math.max(1, measureTextWidth(fullName, 10, 600));
+            const vFactor1 = showYears ? 2.45 : 1.28;
+            const fs1 = Math.min(baseFs, availH / vFactor1, (10 * availW) / w1At10);
+
+            const twoLines = splitNameTwoLines(person, fullName);
+            let useTwoLines = false;
+            let nameFs = fs1;
+
+            if (twoLines.length === 2) {
+              const w2At10 = Math.max(
+                1,
+                measureTextWidth(twoLines[0], 10, 600),
+                measureTextWidth(twoLines[1], 10, 600)
+              );
+              const vFactor2 = showYears ? 3.55 : 2.38;
+              const fs2 = Math.min(baseFs, availH / vFactor2, (10 * availW) / w2At10);
+              if (fs2 >= fs1 * 0.92 && fs2 >= 6.0) {
+                useTwoLines = true;
+                nameFs = fs2;
+              }
             }
+
+            nameFs = Math.max(1.8, nameFs);
+
+            let yearsFs = 0;
+            if (showYears) {
+              const yWAt10 = Math.max(1, measureTextWidth(years, 10, 500));
+              yearsFs = Math.max(
+                5.0,
+                Math.min(nameFs - 1.4, nameFs * 0.86, (10 * availW) / yWAt10)
+              );
+            }
+
+            let innerSvg = "";
+            if (useTwoLines) {
+              if (showYears) {
+                const yLine1 = -(nameFs * 1.05);
+                const yLine2 = nameFs * 0.05;
+                const yYears = nameFs * 1.08;
+                innerSvg = `
+                  <text class="fan-text-name" y="${yLine1.toFixed(1)}" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(twoLines[0])}</text>
+                  <text class="fan-text-name" y="${yLine2.toFixed(1)}" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(twoLines[1])}</text>
+                  <text class="fan-text-years" y="${yYears.toFixed(1)}" font-size="${yearsFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(years)}</text>
+                `;
+              } else {
+                const offset = nameFs * 0.58;
+                innerSvg = `
+                  <text class="fan-text-name" y="${(-offset).toFixed(1)}" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(twoLines[0])}</text>
+                  <text class="fan-text-name" y="${offset.toFixed(1)}" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(twoLines[1])}</text>
+                `;
+              }
+            } else if (showYears) {
+              const yName = -(yearsFs * 0.62);
+              const yYears = nameFs * 0.65;
+              innerSvg = `
+                <text class="fan-text-name" y="${yName.toFixed(1)}" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(fullName)}</text>
+                <text class="fan-text-years" y="${yYears.toFixed(1)}" font-size="${yearsFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(years)}</text>
+              `;
+            } else {
+              innerSvg = `
+                <text class="fan-text-name" y="0" font-size="${nameFs.toFixed(2)}" text-anchor="middle" dominant-baseline="central">${escapeXml(fullName)}</text>
+              `;
+            }
+
             textG.innerHTML = innerSvg;
             wedgeG.appendChild(textG);
 
+            wedgeG.addEventListener("mouseenter", (e) => {
+              this._showFanTooltip(e, fullName, years, g);
+            });
+            wedgeG.addEventListener("mousemove", (e) => {
+              this._positionFanTooltip(e);
+            });
+            wedgeG.addEventListener("mouseleave", () => {
+              this._hideFanTooltip();
+            });
             wedgeG.addEventListener("click", (e) => {
               if (this.panMoved) return;
               e.stopPropagation();
@@ -1083,18 +1251,34 @@ window.TreeEngine = (function () {
 
       const fp = this.tree.individuals[focusId];
       this.nodePositions.set(focusId, { x: 0, y: 0, w: innerR * 2, h: innerR * 2 });
+      const centerGiven = fp.givenName || fp.fullName || "";
+      const centerSurname = fp.surname || "";
+      const centerYears = getLifeYears(fp);
+      const centerMaxW = (innerR - 14) * 2;
+      const centerGivenFs = Math.min(
+        13,
+        (10 * centerMaxW) / Math.max(1, measureTextWidth(centerGiven, 10, 700))
+      );
+      const centerSurnameFs = Math.min(
+        12,
+        (10 * centerMaxW) / Math.max(1, measureTextWidth(centerSurname, 10, 700))
+      );
+      const centerYearsFs = Math.min(
+        10.5,
+        (10 * (centerMaxW * 0.85)) / Math.max(1, measureTextWidth(centerYears, 10, 500))
+      );
       const centerG = document.createElementNS("http://www.w3.org/2000/svg", "g");
       centerG.setAttribute("class", "fan-center-node");
       centerG.innerHTML = `
         <circle cx="0" cy="0" r="${innerR - 4}" class="fan-center-circle" filter="url(#card-shadow)" />
-        <text y="-8" text-anchor="middle" class="fan-center-given">${escapeXml(
-          fp.givenName || fp.fullName
+        <text y="-10" text-anchor="middle" dominant-baseline="central" class="fan-center-given" style="font-size:${centerGivenFs.toFixed(1)}px">${escapeXml(
+          centerGiven
         )}</text>
-        <text y="10" text-anchor="middle" class="fan-center-surname">${escapeXml(
-          fp.surname || ""
+        <text y="8" text-anchor="middle" dominant-baseline="central" class="fan-center-surname" style="font-size:${centerSurnameFs.toFixed(1)}px">${escapeXml(
+          centerSurname
         )}</text>
-        <text y="28" text-anchor="middle" class="fan-center-years">${escapeXml(
-          getLifeYears(fp)
+        <text y="26" text-anchor="middle" dominant-baseline="central" class="fan-center-years" style="font-size:${centerYearsFs.toFixed(1)}px">${escapeXml(
+          centerYears
         )}</text>
       `;
       centerG.addEventListener("click", (e) => {
@@ -1104,7 +1288,7 @@ window.TreeEngine = (function () {
       });
       this.nodesLayer.appendChild(centerG);
 
-      const outerR = innerR + maxGen * ringW + 40;
+      const outerR = ringRadii[maxGen].r2 + 40;
       this.bounds = { minX: -outerR, maxX: outerR, minY: -outerR, maxY: outerR };
     }
 
