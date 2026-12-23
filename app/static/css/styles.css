@@ -812,21 +812,21 @@ body {
 }
 
 .person-node.sex-m .avatar-fallback {
-  fill: rgba(6, 182, 212, 0.16);
-  stroke: rgba(6, 182, 212, 0.45);
-  stroke-width: 1.5px;
+  fill: none;
+  stroke: rgba(6, 182, 212, 0.65);
+  stroke-width: 1.75px;
 }
 
 .person-node.sex-f .avatar-fallback {
-  fill: rgba(251, 113, 133, 0.16);
-  stroke: rgba(251, 113, 133, 0.45);
-  stroke-width: 1.5px;
+  fill: none;
+  stroke: rgba(251, 113, 133, 0.65);
+  stroke-width: 1.75px;
 }
 
 .person-node.sex-u .avatar-fallback {
-  fill: rgba(139, 92, 246, 0.16);
-  stroke: rgba(139, 92, 246, 0.45);
-  stroke-width: 1.5px;
+  fill: none;
+  stroke: rgba(139, 92, 246, 0.65);
+  stroke-width: 1.75px;
 }
 
 .avatar-initials {

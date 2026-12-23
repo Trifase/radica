@@ -130,38 +130,10 @@ window.TreeEngine = (function () {
     return i1 + i2 || "?";
   }
 
-  /**
-   * Returns sleek, balanced bust silhouettes in a 64x64 viewBox for M, F, or U.
-   */
-  function getAvatarSilhouettePaths(sex) {
-    if (sex === "F") {
-      // Elegant female silhouette: flowing hair framing a clean oval face + graceful rounded shoulders
-      return `
-        <path class="avatar-silhouette-hair" d="M32 11.5c-8.2 0-13.5 5.8-13.8 14.5-.2 5.2-1.1 9.6-3.2 13.1 2.6 1.5 5.8 2.2 8.9 1.9l1.2-6.5h13.8l1.2 6.5c3.1.3 6.3-.4 8.9-1.9-2.1-3.5-3-7.9-3.2-13.1-.3-8.7-5.6-14.5-13.8-14.5z" />
-        <path class="avatar-silhouette" d="M32 16.5c-4.9 0-8.4 4-8.4 9.4 0 5.3 3.5 9.6 8.4 9.6s8.4-4.3 8.4-9.6c0-5.4-3.5-9.4-8.4-9.4z" />
-        <path class="avatar-silhouette" d="M14.5 64c1.2-11.2 7.5-18.8 17.5-18.8S48.3 52.8 49.5 64z" />
-      `;
-    }
-    if (sex === "M") {
-      // Clean male silhouette: sculpted short-hair head + broad structured shoulders
-      return `
-        <path class="avatar-silhouette-hair" d="M22.8 22.8c-.4-6.2 3.5-11 9.6-11 5.6 0 9.4 3.9 9 9.8-1.8-2.3-4.7-3.4-8.8-3.4-4.2 0-7.5 1.7-9.8 4.6z" />
-        <path class="avatar-silhouette" d="M32 15.2c-5.2 0-9 4.2-9 9.8 0 5.6 3.8 10.2 9 10.2s9-4.6 9-10.2c0-5.6-3.8-9.8-9-9.8z" />
-        <path class="avatar-silhouette" d="M11 64c1.3-12.5 8.5-20.2 21-20.2S51.7 51.5 53 64z" />
-      `;
-    }
-    // Neutral / unknown silhouette
-    return `
-      <circle class="avatar-silhouette" cx="32" cy="24.5" r="9.2" />
-      <path class="avatar-silhouette" d="M13 64c1.4-11.8 8.2-19.2 19-19.2S49.6 52.2 51 64z" />
-    `;
-  }
-
-  function getAvatarSilhouetteSvg(sex) {
-    const cls = sex === "M" ? "sex-m" : sex === "F" ? "sex-f" : "sex-u";
-    return `<svg class="avatar-silhouette-svg ${cls}" viewBox="0 0 64 64" aria-hidden="true">${getAvatarSilhouettePaths(
-      sex
-    )}</svg>`;
+  function getDefaultAvatarUrl(sex) {
+    if (sex === "M") return "/img/avatar-male.png";
+    if (sex === "F") return "/img/avatar-female.png";
+    return "/img/avatar-unknown.png";
   }
 
   /**
@@ -3329,33 +3301,19 @@ window.TreeEngine = (function () {
         const textX = this.compactCards ? 55 : 70;
         const deceased = isPersonDeceased(p);
 
-        let avatarMarkup = "";
-        if (p.primaryPhoto) {
-          avatarMarkup = `
-            <clipPath id="${clipId}">
-              <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" />
-            </clipPath>
-            <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR + 1.5}" class="avatar-ring" />
-            <image href="${escapeXml(p.primaryPhoto)}"
-                   x="${avatarCx - avatarR}" y="${avatarCy - avatarR}"
-                   width="${avatarR * 2}" height="${avatarR * 2}"
-                   preserveAspectRatio="xMidYMid slice"
-                   clip-path="url(#${clipId})" />
-          `;
-        } else {
-          const silScale = (avatarR * 2) / 64;
-          const silX = avatarCx - avatarR;
-          const silY = avatarCy - avatarR;
-          avatarMarkup = `
-            <clipPath id="${clipId}">
-              <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" />
-            </clipPath>
-            <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" class="avatar-fallback" />
-            <g clip-path="url(#${clipId})" transform="translate(${silX.toFixed(1)}, ${silY.toFixed(1)}) scale(${silScale.toFixed(4)})">
-              ${getAvatarSilhouettePaths(p.sex)}
-            </g>
-          `;
-        }
+        const avatarSrc = p.primaryPhoto || getDefaultAvatarUrl(p.sex);
+        const avatarRingClass = p.primaryPhoto ? "avatar-ring" : "avatar-fallback";
+        const avatarMarkup = `
+          <clipPath id="${clipId}">
+            <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" />
+          </clipPath>
+          <image href="${escapeXml(avatarSrc)}"
+                 x="${avatarCx - avatarR}" y="${avatarCy - avatarR}"
+                 width="${avatarR * 2}" height="${avatarR * 2}"
+                 preserveAspectRatio="xMidYMid slice"
+                 clip-path="url(#${clipId})" />
+          <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR + 0.75}" class="${avatarRingClass}" fill="none" />
+        `;
 
         // Top-left black mourning corner ribbon for deceased individuals
         let mourningRibbonMarkup = "";
@@ -3709,7 +3667,7 @@ window.TreeEngine = (function () {
     Visualizer,
     getLifeYears,
     getInitials,
-    getAvatarSilhouetteSvg,
+    getDefaultAvatarUrl,
     isPersonDeceased,
     escapeXml,
   };

@@ -59,11 +59,9 @@
   }
 
   function renderAvatarHtml(p, className = "res-avatar") {
-    if (p?.primaryPhoto) {
-      return `<img src="${escapeHtml(p.primaryPhoto)}" class="${className}" loading="lazy" alt="${escapeHtml(p.fullName || "")}" />`;
-    }
+    const src = p?.primaryPhoto || window.TreeEngine.getDefaultAvatarUrl(p?.sex);
     const sexCls = p?.sex === "M" ? "sex-m" : p?.sex === "F" ? "sex-f" : "sex-u";
-    return `<div class="${className} avatar-silhouette-wrap ${sexCls}">${window.TreeEngine.getAvatarSilhouetteSvg(p?.sex)}</div>`;
+    return `<img src="${escapeHtml(src)}" class="${className} ${p?.primaryPhoto ? "" : "avatar-placeholder " + sexCls}" loading="lazy" alt="${escapeHtml(p?.fullName || "")}" />`;
   }
 
   async function apiCall(url, options = {}) {
@@ -1057,7 +1055,7 @@
       drawerAvatar.innerHTML = `<img src="${escapeHtml(p.primaryPhoto)}" alt="${escapeHtml(p.fullName)}" />`;
       drawerAvatar.onclick = () => openLightbox(p.primaryPhoto, p.fullName);
     } else {
-      drawerAvatar.innerHTML = window.TreeEngine.getAvatarSilhouetteSvg(p.sex);
+      drawerAvatar.innerHTML = `<img src="${escapeHtml(window.TreeEngine.getDefaultAvatarUrl(p.sex))}" alt="${escapeHtml(p.fullName)}" />`;
       drawerAvatar.onclick = null;
     }
 
