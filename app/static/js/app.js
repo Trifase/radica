@@ -484,6 +484,12 @@
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) metaTheme.setAttribute("content", next === "dark" ? "#131c31" : "#ffffff");
       visualizer.render(false);
+      if (selectedPersonId && treeData?.individuals[selectedPersonId]) {
+        populateDrawer(selectedPersonId);
+      }
+      if (currentMode === "table") {
+        renderPeopleTable();
+      }
     };
 
     const mobileActKinship = document.getElementById("mobile-action-kinship");

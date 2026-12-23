@@ -115,8 +115,8 @@ window.TreeEngine = (function () {
     const d = localizeDateDisplay(p.death?.dateDisplay || p.death?.date || (p.death?.year ? String(p.death.year) : ""));
     if (p.birth?.year && p.death?.year) return `${p.birth.year} – ${p.death.year}`;
     if (b && d) return `${b} – ${d}`;
-    if (b && !deceased) return `n. ${b}`;
-    if (b && deceased) return `n. ${b} – †`;
+    if (b && !deceased) return `* ${b}`;
+    if (b && deceased) return `* ${b} – †`;
     if (d) return `† ${d}`;
     return "";
   }
@@ -131,9 +131,10 @@ window.TreeEngine = (function () {
   }
 
   function getDefaultAvatarUrl(sex) {
-    if (sex === "M") return "/img/avatar-male.png";
-    if (sex === "F") return "/img/avatar-female.png";
-    return "/img/avatar-unknown.png";
+    const suffix = document.documentElement.getAttribute("data-theme") === "light" ? "-light" : "";
+    if (sex === "M") return `/img/avatar-male${suffix}.png`;
+    if (sex === "F") return `/img/avatar-female${suffix}.png`;
+    return `/img/avatar-unknown${suffix}.png`;
   }
 
   /**
