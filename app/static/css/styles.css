@@ -1413,6 +1413,128 @@ body.read-only-mode #drawer-verify-btn {
   border-color: rgba(16, 185, 129, 0.5);
 }
 
+.mini-pill-btn.patrilineal-pill {
+  background: rgba(6, 182, 212, 0.14);
+  color: #38bdf8;
+  border-color: rgba(6, 182, 212, 0.38);
+}
+
+.mini-pill-btn.patrilineal-pill:hover {
+  background: rgba(6, 182, 212, 0.24);
+  border-color: #06b6d4;
+}
+
+.mini-pill-btn.matrilineal-pill {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.38);
+}
+
+.mini-pill-btn.matrilineal-pill:hover {
+  background: rgba(251, 113, 133, 0.24);
+  border-color: #ec4899;
+}
+
+:root[data-theme="light"] .mini-pill-btn.patrilineal-pill {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+
+:root[data-theme="light"] .mini-pill-btn.matrilineal-pill {
+  background: #ffe4e6;
+  color: #be123c;
+  border-color: #fda4af;
+}
+
+/* DIRECT BLOODLINE (PATRILINEAL / MATRILINEAL) VIEW */
+.lineage-bar-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.toolbar-btn.lineage-active-patri {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: #06b6d4;
+  color: #38bdf8;
+}
+
+.toolbar-btn.lineage-active-matri {
+  background: rgba(251, 113, 133, 0.2);
+  border-color: #fb7185;
+  color: #fb7185;
+}
+
+:root[data-theme="light"] .toolbar-btn.lineage-active-patri {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+:root[data-theme="light"] .toolbar-btn.lineage-active-matri {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.lineage-spine-line {
+  fill: none;
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+.lineage-spine-line.patri {
+  stroke: #06b6d4;
+}
+
+.lineage-spine-line.matri {
+  stroke: #fb7185;
+}
+
+.lineage-gen-pill-bg {
+  fill: var(--bg-surface-solid);
+  stroke: var(--border-strong);
+  stroke-width: 1.2px;
+}
+
+.lineage-gen-pill-bg.patri {
+  stroke: rgba(6, 182, 212, 0.55);
+}
+
+.lineage-gen-pill-bg.matri {
+  stroke: rgba(251, 113, 133, 0.55);
+}
+
+.lineage-gen-label {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lineage-gap-pill-bg {
+  fill: var(--bg-surface-solid);
+  stroke: var(--border-color);
+  stroke-width: 1px;
+}
+
+.lineage-gap-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.lineage-header-title {
+  fill: var(--text-primary);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.lineage-header-sub {
+  fill: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .mini-pill-btn:hover {
   border-color: var(--accent);
 }
@@ -2433,7 +2555,8 @@ body.read-only-mode #drawer-verify-btn {
     z-index: 35;
   }
 
-  .floating-toolbar.mobile-open {
+  .floating-toolbar.mobile-open,
+  .floating-toolbar.lineage-pinned {
     display: flex;
   }
 

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=2.4" />
+  <link rel="stylesheet" href="/css/styles.css?v=2.6" />
 </head>
 <body>
   <!-- TOP HEADER -->
@@ -186,6 +186,14 @@
         </label>
       </div>
 
+      <!-- Direct Bloodline Mode Controls (Patrilineal / Matrilineal) -->
+      <div id="controls-lineage" class="toolbar-group hidden">
+        <span id="lineage-bar-title" class="lineage-bar-title"></span>
+        <button id="lineage-switch-patri-btn" class="toolbar-btn" type="button" title="Passa alla linea patriarcale">♂ Patriarcale</button>
+        <button id="lineage-switch-matri-btn" class="toolbar-btn" type="button" title="Passa alla linea matriarcale">♀ Matriarcale</button>
+        <button id="lineage-exit-btn" class="toolbar-btn" type="button" title="Torna alla vista albero normale">✕ Chiudi linea</button>
+      </div>
+
       <div class="toolbar-divider"></div>
 
       <!-- Shared Controls -->
@@ -321,6 +329,12 @@
               </button>
               <button id="drawer-set-root-btn" class="mini-pill-btn" title="Imposta come persona principale all'avvio">
                 ⭐ Imposta radice
+              </button>
+              <button id="drawer-patrilineal-btn" class="mini-pill-btn patrilineal-pill" title="Mostra solo la linea di sangue paterna (padre, nonno, bisnonno...)">
+                ♂ Linea Patriarcale
+              </button>
+              <button id="drawer-matrilineal-btn" class="mini-pill-btn matrilineal-pill" title="Mostra solo la linea di sangue materna (madre, nonna, bisnonna...)">
+                ♀ Linea Matriarcale
               </button>
               <button id="drawer-verify-btn" class="mini-pill-btn verify-pill hidden" title="Rimuovi il tag Da verificare dopo aver controllato i dati">
                 ✓ Segna verificato
@@ -719,7 +733,7 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/js/kinship.js?v=1.7"></script>
-  <script src="/js/tree-engine.js?v=2.5"></script>
-  <script src="/js/app.js?v=2.5"></script>
+  <script src="/js/tree-engine.js?v=2.6"></script>
+  <script src="/js/app.js?v=2.6"></script>
 </body>
 </html>

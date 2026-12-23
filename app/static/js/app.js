@@ -154,6 +154,14 @@
       onModeAutoSwitch: (newMode) => {
         setViewMode(newMode, false);
       },
+      onLineageRendered: (info) => {
+        const titleEl = document.getElementById("lineage-bar-title");
+        if (titleEl && info) {
+          const icon = info.type === "patrilineal" ? "♂" : "♀";
+          const label = info.type === "patrilineal" ? "Patriarcale" : "Matriarcale";
+          titleEl.textContent = `${icon} ${label} · ${info.count} gen.`;
+        }
+      },
     });
 
     bindTopbarEvents();
@@ -241,6 +249,7 @@
   // =========================================================================
   function setViewMode(mode, reRender = true) {
     currentMode = mode;
+    const isLineage = mode === "patrilineal" || mode === "matrilineal";
     document.querySelectorAll(".mode-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.mode === mode);
     });
@@ -250,6 +259,15 @@
     document
       .getElementById("controls-full")
       .classList.toggle("hidden", mode !== "full" && mode !== "branches");
+    const controlsLineage = document.getElementById("controls-lineage");
+    if (controlsLineage) {
+      controlsLineage.classList.toggle("hidden", !isLineage);
+    }
+    const patriBtn = document.getElementById("lineage-switch-patri-btn");
+    const matriBtn = document.getElementById("lineage-switch-matri-btn");
+    if (patriBtn) patriBtn.classList.toggle("lineage-active-patri", mode === "patrilineal");
+    if (matriBtn) matriBtn.classList.toggle("lineage-active-matri", mode === "matrilineal");
+    viewOptionsBar.classList.toggle("lineage-pinned", isLineage);
     document.getElementById("compact-toggle-wrap").classList.toggle("hidden", mode === "fan");
 
     if (mode === "table") {
@@ -314,6 +332,19 @@
       personDrawer.classList.remove("hidden");
     }
     showToast(`Albero centrato su ${treeData.individuals[personId].fullName}`);
+  }
+
+  function openBloodlineView(personId, lineageType) {
+    if (!personId || !treeData?.individuals[personId]) return;
+    selectedPersonId = personId;
+    visualizer.selectedPersonId = personId;
+    visualizer.focusPersonId = personId;
+    setViewMode(lineageType, true);
+    if (isMobileViewport()) {
+      personDrawer.classList.add("hidden");
+    }
+    const label = lineageType === "patrilineal" ? "Linea Patriarcale" : "Linea Matriarcale";
+    showToast(`${label} di ${treeData.individuals[personId].fullName}`);
   }
 
   // =========================================================================
@@ -658,6 +689,19 @@
       if (rootId) focusOnPerson(rootId);
     });
 
+    const lineagePatriBtn = document.getElementById("lineage-switch-patri-btn");
+    if (lineagePatriBtn) {
+      lineagePatriBtn.addEventListener("click", () => setViewMode("patrilineal", true));
+    }
+    const lineageMatriBtn = document.getElementById("lineage-switch-matri-btn");
+    if (lineageMatriBtn) {
+      lineageMatriBtn.addEventListener("click", () => setViewMode("matrilineal", true));
+    }
+    const lineageExitBtn = document.getElementById("lineage-exit-btn");
+    if (lineageExitBtn) {
+      lineageExitBtn.addEventListener("click", () => setViewMode("focus", true));
+    }
+
     // Zoom buttons
     document.getElementById("zoom-in-btn").addEventListener("click", () => visualizer.zoomBy(1.2));
     document.getElementById("zoom-out-btn").addEventListener("click", () => visualizer.zoomBy(0.82));
@@ -833,6 +877,20 @@
     document.getElementById("drawer-focus-btn").addEventListener("click", () => {
       if (selectedPersonId) focusOnPerson(selectedPersonId);
     });
+
+    const drawerPatriBtn = document.getElementById("drawer-patrilineal-btn");
+    if (drawerPatriBtn) {
+      drawerPatriBtn.addEventListener("click", () => {
+        if (selectedPersonId) openBloodlineView(selectedPersonId, "patrilineal");
+      });
+    }
+
+    const drawerMatriBtn = document.getElementById("drawer-matrilineal-btn");
+    if (drawerMatriBtn) {
+      drawerMatriBtn.addEventListener("click", () => {
+        if (selectedPersonId) openBloodlineView(selectedPersonId, "matrilineal");
+      });
+    }
 
     document.getElementById("drawer-kinship-btn").addEventListener("click", () => {
       if (!selectedPersonId) return;

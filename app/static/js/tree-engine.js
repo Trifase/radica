@@ -591,6 +591,8 @@ window.TreeEngine = (function () {
         this._renderFocusTree();
       } else if (this.mode === "branches") {
         this._renderBranchesTree();
+      } else if (this.mode === "patrilineal" || this.mode === "matrilineal") {
+        this._renderLineageTree(this.mode);
       } else {
         this._renderFullTree();
       }
@@ -603,10 +605,151 @@ window.TreeEngine = (function () {
         } else if (this.mode === "full" && this.focusPersonId && this.nodePositions.has(this.focusPersonId)) {
           this.centerOnPerson(this.focusPersonId, 0.36, false);
         } else {
-          this.fitToScreen(60, false);
+          this.fitToScreen(70, false);
         }
       } else {
         this._updateMinimap();
+      }
+    }
+
+    // =========================================================================
+    // 1B. DIRECT BLOODLINE VIEW (PATRILINEAL / MATRILINEAL)
+    //     Pure vertical direct ascendant chain:
+    //       - patrilineal: person -> father -> father's father -> ...
+    //       - matrilineal: person -> mother -> mother's mother -> ...
+    // =========================================================================
+    _renderLineageTree(lineageType) {
+      const focusId = this.focusPersonId;
+      if (!focusId || !this.tree.individuals[focusId]) return;
+
+      const isPatri = lineageType === "patrilineal";
+      const themeCls = isPatri ? "patri" : "matri";
+      const accentColor = isPatri ? "#06b6d4" : "#fb7185";
+      const cardW = this.compactCards ? COMPACT_W : CARD_W;
+      const cardH = this.compactCards ? COMPACT_H : CARD_H;
+      const stepY = cardH + (this.compactCards ? 52 : 64);
+
+      // Walk strictly up the direct paternal or maternal line
+      const chainUp = [];
+      const visited = new Set();
+      let currId = focusId;
+      while (currId && this.tree.individuals[currId] && !visited.has(currId)) {
+        visited.add(currId);
+        chainUp.push(currId);
+        const curr = this.tree.individuals[currId];
+        let nextParentId = null;
+        for (const fid of curr.famc || []) {
+          const fam = this.tree.families[fid];
+          if (!fam) continue;
+          const cand = isPatri ? fam.husband : fam.wife;
+          if (cand && this.tree.individuals[cand] && !visited.has(cand)) {
+            nextParentId = cand;
+            break;
+          }
+        }
+        currId = nextParentId;
+      }
+
+      // Order top-to-bottom: earliest known ancestor at top, focused person at bottom
+      const chain = chainUp.slice().reverse();
+      const total = chain.length;
+      const focusPerson = this.tree.individuals[focusId];
+
+      const getRoleLabel = (distFromFocus) => {
+        if (distFromFocus === 0) return "Persona";
+        if (distFromFocus === 1) return isPatri ? "Padre" : "Madre";
+        if (distFromFocus === 2) return isPatri ? "Nonno" : "Nonna";
+        if (distFromFocus === 3) return isPatri ? "Bisnonno" : "Bisnonna";
+        if (distFromFocus === 4) return isPatri ? "Trisavolo" : "Trisavola";
+        return isPatri ? `${distFromFocus - 2}° Avo` : `${distFromFocus - 2}ª Ava`;
+      };
+
+      const nodes = [];
+      const linkChunks = [];
+      const badgeChunks = [];
+
+      // Header above earliest ancestor
+      const titleText = `${isPatri ? "♂ Linea Patriarcale" : "♀ Linea Matriarcale"} · ${focusPerson.fullName}`;
+      const subText =
+        total === 1
+          ? `Nessun${isPatri ? " padre" : "a madre"} registrat${isPatri ? "o" : "a"} nell'albero`
+          : `${total} generazioni in linea diretta ${isPatri ? "maschile (padre → padre)" : "femminile (madre → madre)"}`;
+
+      badgeChunks.push(`
+        <g class="lineage-header" transform="translate(0, ${-cardH / 2 - 46})">
+          <text x="0" y="0" text-anchor="middle" class="lineage-header-title">${escapeXml(titleText)}</text>
+          <text x="0" y="18" text-anchor="middle" class="lineage-header-sub">${escapeXml(subText)}</text>
+        </g>
+      `);
+
+      for (let i = 0; i < total; i++) {
+        const pid = chain[i];
+        const y = i * stepY;
+        const dist = total - 1 - i;
+        nodes.push({ id: pid, x: 0, y, w: cardW, h: cardH });
+        this.nodePositions.set(pid, { x: 0, y, w: cardW, h: cardH });
+
+        // Generation role pill to the left of each card
+        const role = getRoleLabel(dist);
+        const pillW = Math.max(76, role.length * 7.2 + 22);
+        const pillX = -cardW / 2 - pillW - 16;
+        badgeChunks.push(`
+          <g transform="translate(${pillX}, ${y - 12})">
+            <rect x="0" y="0" width="${pillW}" height="24" rx="12" class="lineage-gen-pill-bg ${themeCls}" />
+            <text x="${pillW / 2}" y="15.5" text-anchor="middle" class="lineage-gen-label">${escapeXml(role)}</text>
+          </g>
+        `);
+
+        // Vertical spine connector to next descendant in the bloodline
+        if (i < total - 1) {
+          const y1 = y + cardH / 2 + 2;
+          const y2 = (i + 1) * stepY - cardH / 2 - 4;
+          const midY = (y1 + y2) / 2;
+          linkChunks.push(`
+            <line x1="0" y1="${y1}" x2="0" y2="${y2}" class="lineage-spine-line ${themeCls}" />
+            <polygon points="-5,${y2 - 5} 5,${y2 - 5} 0,${y2 + 2}" fill="${accentColor}" />
+          `);
+
+          // Optional generational age gap badge if both birth years are known
+          const parentP = this.tree.individuals[pid];
+          const childP = this.tree.individuals[chain[i + 1]];
+          if (parentP?.birth?.year && childP?.birth?.year) {
+            const diff = childP.birth.year - parentP.birth.year;
+            if (diff > 10 && diff < 90) {
+              const gapTxt = `+${diff} anni`;
+              const gw = 58;
+              badgeChunks.push(`
+                <g transform="translate(${-gw / 2}, ${midY - 9})">
+                  <rect x="0" y="0" width="${gw}" height="18" rx="9" class="lineage-gap-pill-bg" />
+                  <text x="${gw / 2}" y="12.5" text-anchor="middle" class="lineage-gap-label">${gapTxt}</text>
+                </g>
+              `);
+            }
+          }
+        }
+      }
+
+      this.linksLayer.innerHTML = linkChunks.join("");
+      if (this.badgesLayer) {
+        this.badgesLayer.innerHTML = badgeChunks.join("");
+      }
+      this._drawNodes(nodes, null, null);
+
+      const maxY = (total - 1) * stepY + cardH / 2 + 40;
+      this.bounds = {
+        minX: -cardW / 2 - 135,
+        maxX: cardW / 2 + 60,
+        minY: -cardH / 2 - 78,
+        maxY,
+      };
+
+      if (this.callbacks.onLineageRendered) {
+        this.callbacks.onLineageRendered({
+          type: lineageType,
+          count: total,
+          focusId,
+          focusName: focusPerson.fullName,
+        });
       }
     }
 
