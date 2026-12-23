@@ -837,35 +837,43 @@ body {
 
 /* Avatar silhouette placeholders (SVG tree cards & HTML circles) */
 .person-node.sex-m .avatar-silhouette {
-  fill: rgba(56, 189, 248, 0.72);
+  fill: rgba(56, 189, 248, 0.82);
+}
+
+.person-node.sex-m .avatar-silhouette-hair {
+  fill: rgba(14, 165, 233, 0.55);
 }
 
 .person-node.sex-f .avatar-silhouette {
-  fill: rgba(251, 113, 133, 0.76);
+  fill: rgba(251, 113, 133, 0.86);
+}
+
+.person-node.sex-f .avatar-silhouette-hair {
+  fill: rgba(244, 63, 94, 0.48);
 }
 
 .person-node.sex-u .avatar-silhouette {
-  fill: rgba(167, 139, 250, 0.72);
-}
-
-.person-node.sex-f .avatar-silhouette-face {
-  fill: rgba(251, 113, 133, 0.94);
+  fill: rgba(167, 139, 250, 0.82);
 }
 
 :root[data-theme="light"] .person-node.sex-m .avatar-silhouette {
-  fill: rgba(2, 132, 199, 0.75);
+  fill: rgba(2, 132, 199, 0.82);
+}
+
+:root[data-theme="light"] .person-node.sex-m .avatar-silhouette-hair {
+  fill: rgba(3, 105, 161, 0.52);
 }
 
 :root[data-theme="light"] .person-node.sex-f .avatar-silhouette {
-  fill: rgba(225, 29, 72, 0.74);
+  fill: rgba(225, 29, 72, 0.82);
 }
 
-:root[data-theme="light"] .person-node.sex-f .avatar-silhouette-face {
-  fill: rgba(225, 29, 72, 0.92);
+:root[data-theme="light"] .person-node.sex-f .avatar-silhouette-hair {
+  fill: rgba(190, 18, 60, 0.45);
 }
 
 :root[data-theme="light"] .person-node.sex-u .avatar-silhouette {
-  fill: rgba(124, 58, 237, 0.72);
+  fill: rgba(124, 58, 237, 0.8);
 }
 
 .avatar-silhouette-wrap {
@@ -898,19 +906,23 @@ body {
 }
 
 .avatar-silhouette-svg.sex-m .avatar-silhouette {
-  fill: rgba(56, 189, 248, 0.78);
+  fill: rgba(56, 189, 248, 0.84);
+}
+
+.avatar-silhouette-svg.sex-m .avatar-silhouette-hair {
+  fill: rgba(14, 165, 233, 0.55);
 }
 
 .avatar-silhouette-svg.sex-f .avatar-silhouette {
-  fill: rgba(251, 113, 133, 0.8);
+  fill: rgba(251, 113, 133, 0.86);
 }
 
-.avatar-silhouette-svg.sex-f .avatar-silhouette-face {
-  fill: rgba(251, 113, 133, 0.96);
+.avatar-silhouette-svg.sex-f .avatar-silhouette-hair {
+  fill: rgba(244, 63, 94, 0.48);
 }
 
 .avatar-silhouette-svg.sex-u .avatar-silhouette {
-  fill: rgba(167, 139, 250, 0.78);
+  fill: rgba(167, 139, 250, 0.84);
 }
 
 /* Deceased top-left diagonal black mourning corner ribbon */

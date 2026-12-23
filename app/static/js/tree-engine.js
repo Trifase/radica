@@ -131,26 +131,29 @@ window.TreeEngine = (function () {
   }
 
   /**
-   * Returns crisp, recognizable silhouette paths in a 64x64 viewBox for M, F, or U.
+   * Returns sleek, balanced bust silhouettes in a 64x64 viewBox for M, F, or U.
    */
   function getAvatarSilhouettePaths(sex) {
     if (sex === "F") {
-      // Feminine silhouette: longer hair framing face down to shoulders + softly sloped bust
+      // Elegant female silhouette: flowing hair framing a clean oval face + graceful rounded shoulders
       return `
-        <path class="avatar-silhouette" d="M32 10c-9.2 0-15.4 6.4-16 16.5-.3 5.4-1.5 10.6-3.6 13.8 2.2 1.2 4.8 1.9 7.6 2.1v-5.8c0-1.4.4-2.8 1.2-4.1.6 3.5 3.3 7.2 6.8 8.3v2.5c-8.2 1.8-14.4 7.7-15.4 16.7h38.8c-1-9-7.2-14.9-15.4-16.7v-2.5c3.5-1.1 6.2-4.8 6.8-8.3.8 1.3 1.2 2.7 1.2 4.1v5.8c2.8-.2 5.4-.9 7.6-2.1-2.1-3.2-3.3-8.4-3.6-13.8C47.4 16.4 41.2 10 32 10z" />
-        <ellipse class="avatar-silhouette-face" cx="32" cy="27.5" rx="8.6" ry="10.2" />
+        <path class="avatar-silhouette-hair" d="M32 11.5c-8.2 0-13.5 5.8-13.8 14.5-.2 5.2-1.1 9.6-3.2 13.1 2.6 1.5 5.8 2.2 8.9 1.9l1.2-6.5h13.8l1.2 6.5c3.1.3 6.3-.4 8.9-1.9-2.1-3.5-3-7.9-3.2-13.1-.3-8.7-5.6-14.5-13.8-14.5z" />
+        <path class="avatar-silhouette" d="M32 16.5c-4.9 0-8.4 4-8.4 9.4 0 5.3 3.5 9.6 8.4 9.6s8.4-4.3 8.4-9.6c0-5.4-3.5-9.4-8.4-9.4z" />
+        <path class="avatar-silhouette" d="M14.5 64c1.2-11.2 7.5-18.8 17.5-18.8S48.3 52.8 49.5 64z" />
       `;
     }
     if (sex === "M") {
-      // Masculine silhouette: short-hair head + broader structured shoulders
+      // Clean male silhouette: sculpted short-hair head + broad structured shoulders
       return `
-        <path class="avatar-silhouette" d="M32 12c-6.4 0-11 4.9-11 11.4 0 5.9 3.6 10.6 8.3 11.6v2.7c-9.9 1.6-17.5 8.1-18.8 18.3h43c-1.3-10.2-8.9-16.7-18.8-18.3V35c4.7-1 8.3-5.7 8.3-11.6C43 16.9 38.4 12 32 12z" />
+        <path class="avatar-silhouette-hair" d="M22.8 22.8c-.4-6.2 3.5-11 9.6-11 5.6 0 9.4 3.9 9 9.8-1.8-2.3-4.7-3.4-8.8-3.4-4.2 0-7.5 1.7-9.8 4.6z" />
+        <path class="avatar-silhouette" d="M32 15.2c-5.2 0-9 4.2-9 9.8 0 5.6 3.8 10.2 9 10.2s9-4.6 9-10.2c0-5.6-3.8-9.8-9-9.8z" />
+        <path class="avatar-silhouette" d="M11 64c1.3-12.5 8.5-20.2 21-20.2S51.7 51.5 53 64z" />
       `;
     }
     // Neutral / unknown silhouette
     return `
-      <circle class="avatar-silhouette" cx="32" cy="24" r="10.5" />
-      <path class="avatar-silhouette" d="M12.5 56c1.5-10.4 9.2-17 19.5-17s18 6.6 19.5 17z" />
+      <circle class="avatar-silhouette" cx="32" cy="24.5" r="9.2" />
+      <path class="avatar-silhouette" d="M13 64c1.4-11.8 8.2-19.2 19-19.2S49.6 52.2 51 64z" />
     `;
   }
 
