@@ -1057,6 +1057,64 @@ body {
   margin-top: 3px;
 }
 
+/* SSO USER BAR & READ-ONLY MODE */
+.user-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-color);
+}
+
+.user-bar-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.user-role-badge.role-admin {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+
+.user-role-badge.role-collaborator {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+.user-role-badge.role-viewer {
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--text-secondary);
+}
+
+body.read-only-mode #new-person-top-btn,
+body.read-only-mode #import-gedcom-btn,
+body.read-only-mode .drawer-footer-actions,
+body.read-only-mode .family-quick-add-grid,
+body.read-only-mode #add-custom-event-btn,
+body.read-only-mode .media-upload-card,
+body.read-only-mode .unlink-rel-btn,
+body.read-only-mode .save-fam-btn,
+body.read-only-mode [data-delmedia],
+body.read-only-mode [data-setprimary],
+body.read-only-mode .bottom-add-tab,
+body.read-only-mode .edit-icon-btn,
+body.read-only-mode .fan-empty-plus {
+  display: none !important;
+}
+
 /* BOTTOM RIGHT ZOOM & MINIMAP */
 .canvas-controls {
   position: absolute;

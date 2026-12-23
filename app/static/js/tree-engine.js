@@ -120,6 +120,7 @@ window.TreeEngine = (function () {
       this.fanFullColor = true;
       this.surnameFilter = "";
       this.showCrossLinks = true;
+      this.readOnly = false;
 
       // Kinship path highlight state
       this.kinshipHighlight = null;
@@ -1226,7 +1227,7 @@ window.TreeEngine = (function () {
               e.stopPropagation();
               if (this.callbacks.onFocusPerson) this.callbacks.onFocusPerson(person.id);
             });
-          } else if (childPid && g <= 4) {
+          } else if (childPid && g <= 4 && !this.readOnly) {
             const role = i % 2 === 0 ? "father" : "mother";
             const plusText = document.createElementNS("http://www.w3.org/2000/svg", "text");
             plusText.setAttribute("x", centerPt.x.toFixed(1));

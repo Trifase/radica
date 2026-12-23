@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=1.8" />
+  <link rel="stylesheet" href="/css/styles.css?v=2.0" />
 </head>
 <body>
   <!-- TOP HEADER -->
@@ -77,6 +77,15 @@
         <span>📤</span>
         <span class="btn-label"> Esporta .GED</span>
       </a>
+      <div id="sso-user-bar" class="user-bar hidden">
+        <span id="sso-user-name" class="user-bar-name"></span>
+        <span id="sso-user-role" class="user-role-badge"></span>
+        <a id="sso-manage-users-btn" href="#" target="_blank" rel="noopener" class="action-btn hidden" title="Gestisci utenti e ruoli in Authentik">
+          <span>👥</span>
+          <span class="btn-label"> Utenti</span>
+        </a>
+        <a id="sso-logout-btn" href="/outpost.goauthentik.io/sign_out" class="icon-btn" title="Esci">🚪</a>
+      </div>
       <button id="theme-toggle-btn" class="icon-btn" title="Cambia tema Chiaro/Scuro">🌙</button>
     </div>
   </header>
@@ -632,7 +641,7 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/js/kinship.js?v=1.7"></script>
-  <script src="/js/tree-engine.js?v=1.9"></script>
-  <script src="/js/app.js?v=1.9"></script>
+  <script src="/js/tree-engine.js?v=2.0"></script>
+  <script src="/js/app.js?v=2.0"></script>
 </body>
 </html>

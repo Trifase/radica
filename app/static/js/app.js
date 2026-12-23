@@ -7,6 +7,7 @@
   let visualizer = null;
   let currentMode = "focus"; // 'focus' | 'fan' | 'full' | 'table'
   let selectedPersonId = null;
+  let currentUser = { role: "admin", canEdit: true, sso: false };
 
   // Kinship state
   let kinshipPersonA = null;
@@ -65,6 +66,45 @@
     return resp.json();
   }
 
+  async function loadCurrentUser() {
+    try {
+      currentUser = await apiCall("/api/me");
+    } catch (_) {
+      currentUser = { role: "viewer", roleLabel: "Visualizzatore", canEdit: false, sso: false };
+    }
+    const readOnly = !currentUser.canEdit;
+    document.body.classList.toggle("read-only-mode", readOnly);
+    if (visualizer) visualizer.readOnly = readOnly;
+
+    const editForm = document.getElementById("person-edit-form");
+    if (editForm) {
+      editForm.querySelectorAll("input, select, textarea").forEach((el) => {
+        el.disabled = readOnly;
+      });
+    }
+
+    const userBar = document.getElementById("sso-user-bar");
+    if (userBar && currentUser.sso) {
+      userBar.classList.remove("hidden");
+      const nameEl = document.getElementById("sso-user-name");
+      const roleEl = document.getElementById("sso-user-role");
+      const manageBtn = document.getElementById("sso-manage-users-btn");
+      const logoutBtn = document.getElementById("sso-logout-btn");
+      if (nameEl) nameEl.textContent = currentUser.displayName || currentUser.username || "";
+      if (roleEl) {
+        roleEl.textContent = currentUser.roleLabel || currentUser.role;
+        roleEl.className = `user-role-badge role-${currentUser.role}`;
+      }
+      if (manageBtn && currentUser.manageUsersUrl) {
+        manageBtn.href = currentUser.manageUsersUrl;
+        manageBtn.classList.remove("hidden");
+      }
+      if (logoutBtn && currentUser.logoutUrl) {
+        logoutBtn.href = currentUser.logoutUrl;
+      }
+    }
+  }
+
   // =========================================================================
   // INITIALIZATION
   // =========================================================================
@@ -72,7 +112,10 @@
     visualizer = new window.TreeEngine.Visualizer(canvasContainer, minimapContainer, {
       onSelectPerson: (pid) => selectPerson(pid),
       onFocusPerson: (pid) => focusOnPerson(pid),
-      onQuickAddRelative: (targetPid, relType) => openRelationshipModal(targetPid, relType),
+      onQuickAddRelative: (targetPid, relType) => {
+        if (!currentUser.canEdit) return;
+        openRelationshipModal(targetPid, relType);
+      },
       onZoomChange: (pct) => {
         document.getElementById("zoom-level-indicator").textContent = `${pct}%`;
       },
@@ -88,6 +131,7 @@
     bindModalEvents();
     bindTableEvents();
 
+    await loadCurrentUser();
     await loadTreeData(true);
   }
 

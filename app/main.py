@@ -7,7 +7,7 @@ import threading
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Body
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Body, Request, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response, JSONResponse
 
@@ -29,6 +29,96 @@ os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(MEDIA_DIR, exist_ok=True)
 
 app = FastAPI(title="Ràdica — Albero Genealogico", version="1.0.0")
+
+SSO_REQUIRED = os.environ.get("SSO_REQUIRED", "false").lower() in ("1", "true", "yes")
+AUTHENTIK_ADMIN_URL = os.environ.get(
+    "AUTHENTIK_ADMIN_URL", "https://auth.trifase.online/if/admin/#/identity/users"
+)
+
+_ADMIN_GROUPS = {"authentik admins", "admins", "admin", "radica-admin", "radica_admin"}
+_EDITOR_GROUPS = {
+    "radica-editor",
+    "radica_editor",
+    "radica-collaborator",
+    "radica_collaborator",
+    "collaboratori",
+    "collaborators",
+}
+
+_ROLE_LABELS = {
+    "admin": "Amministratore",
+    "collaborator": "Collaboratore",
+    "viewer": "Visualizzatore",
+}
+
+
+def get_current_user(request: Request) -> Dict[str, Any]:
+    username = (
+        request.headers.get("x-authentik-username")
+        or request.headers.get("remote-user")
+        or ""
+    ).strip()
+
+    if not username:
+        if SSO_REQUIRED:
+            raise HTTPException(status_code=401, detail="Autenticazione richiesta")
+        return {
+            "authenticated": True,
+            "sso": False,
+            "username": "local",
+            "displayName": "Locale",
+            "email": "",
+            "groups": [],
+            "role": "admin",
+            "roleLabel": _ROLE_LABELS["admin"],
+            "canEdit": True,
+            "logoutUrl": None,
+            "manageUsersUrl": AUTHENTIK_ADMIN_URL,
+        }
+
+    display_name = (
+        request.headers.get("x-authentik-name")
+        or request.headers.get("remote-name")
+        or username
+    ).strip()
+    email = (request.headers.get("x-authentik-email") or "").strip()
+    raw_groups = (
+        request.headers.get("x-authentik-groups")
+        or request.headers.get("remote-groups")
+        or ""
+    )
+    groups = [g.strip() for g in re.split(r"[|,]", raw_groups) if g.strip()]
+    groups_lower = {g.lower() for g in groups}
+
+    if groups_lower & _ADMIN_GROUPS:
+        role = "admin"
+    elif groups_lower & _EDITOR_GROUPS:
+        role = "collaborator"
+    else:
+        role = "viewer"
+
+    return {
+        "authenticated": True,
+        "sso": True,
+        "username": username,
+        "displayName": display_name,
+        "email": email,
+        "groups": groups,
+        "role": role,
+        "roleLabel": _ROLE_LABELS[role],
+        "canEdit": role in ("admin", "collaborator"),
+        "logoutUrl": "/outpost.goauthentik.io/sign_out",
+        "manageUsersUrl": AUTHENTIK_ADMIN_URL if role == "admin" else None,
+    }
+
+
+def require_editor(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    if not user.get("canEdit"):
+        raise HTTPException(
+            status_code=403,
+            detail="Permesso negato: il tuo ruolo (Visualizzatore) è in sola lettura.",
+        )
+    return user
 
 _tree_lock = threading.RLock()
 _tree_cache: Optional[Dict[str, Any]] = None
@@ -279,14 +369,19 @@ def _link_people(
         return fam_id
 
 
+@app.get("/api/me")
+def get_me(user: Dict[str, Any] = Depends(get_current_user)):
+    return user
+
+
 @app.get("/api/tree")
-def get_tree():
+def get_tree(_user: Dict[str, Any] = Depends(get_current_user)):
     tree = _load_tree()
     return tree
 
 
 @app.put("/api/settings")
-def update_settings(payload: Dict[str, Any] = Body(...)):
+def update_settings(payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         meta = tree.setdefault("meta", {})
@@ -299,7 +394,7 @@ def update_settings(payload: Dict[str, Any] = Body(...)):
 
 
 @app.put("/api/person/{person_id}")
-def update_person(person_id: str, payload: Dict[str, Any] = Body(...)):
+def update_person(person_id: str, payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         if person_id not in tree["individuals"]:
@@ -360,7 +455,7 @@ def update_person(person_id: str, payload: Dict[str, Any] = Body(...)):
 
 
 @app.post("/api/person")
-def create_person(payload: Dict[str, Any] = Body(...)):
+def create_person(payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         new_id = _next_id("I", tree["individuals"])
@@ -438,7 +533,7 @@ def create_person(payload: Dict[str, Any] = Body(...)):
 
 
 @app.delete("/api/person/{person_id}")
-def delete_person(person_id: str):
+def delete_person(person_id: str, _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         if person_id not in tree["individuals"]:
@@ -475,7 +570,7 @@ def delete_person(person_id: str):
 
 
 @app.post("/api/relationship")
-def add_relationship(payload: Dict[str, Any] = Body(...)):
+def add_relationship(payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         target_id = payload.get("targetPersonId")
@@ -499,7 +594,7 @@ def add_relationship(payload: Dict[str, Any] = Body(...)):
 
 
 @app.post("/api/relationship/unlink")
-def unlink_relationship(payload: Dict[str, Any] = Body(...)):
+def unlink_relationship(payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         family_id = payload.get("familyId")
@@ -542,7 +637,7 @@ def unlink_relationship(payload: Dict[str, Any] = Body(...)):
 
 
 @app.put("/api/family/{family_id}")
-def update_family(family_id: str, payload: Dict[str, Any] = Body(...)):
+def update_family(family_id: str, payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         if family_id not in tree["families"]:
@@ -578,6 +673,7 @@ async def upload_person_media(
     file: UploadFile = File(...),
     title: str = Form(""),
     set_primary: str = Form("true"),
+    _user: Dict[str, Any] = Depends(require_editor),
 ):
     with _tree_lock:
         tree = _load_tree()
@@ -629,7 +725,7 @@ async def upload_person_media(
 
 
 @app.put("/api/person/{person_id}/primary-media")
-def set_primary_media(person_id: str, payload: Dict[str, Any] = Body(...)):
+def set_primary_media(person_id: str, payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         if person_id not in tree["individuals"]:
@@ -652,7 +748,7 @@ def set_primary_media(person_id: str, payload: Dict[str, Any] = Body(...)):
 
 
 @app.delete("/api/person/{person_id}/media/{media_id}")
-def delete_person_media(person_id: str, media_id: str):
+def delete_person_media(person_id: str, media_id: str, _user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
         if person_id not in tree["individuals"]:
@@ -686,7 +782,7 @@ def delete_person_media(person_id: str, media_id: str):
 
 
 @app.post("/api/gedcom/import")
-async def import_gedcom(file: UploadFile = File(...)):
+async def import_gedcom(file: UploadFile = File(...), _user: Dict[str, Any] = Depends(require_editor)):
     global _tree_cache
     raw_bytes = await file.read()
     try:
@@ -709,7 +805,7 @@ async def import_gedcom(file: UploadFile = File(...)):
 
 
 @app.get("/api/gedcom/export")
-def export_gedcom():
+def export_gedcom(_user: Dict[str, Any] = Depends(get_current_user)):
     tree = _load_tree()
     ged_content = export_tree_to_gedcom(tree)
     safe_title = re.sub(r"[^a-zA-Z0-9_-]", "_", tree.get("meta", {}).get("title", "albero_genealogico"))
@@ -723,7 +819,7 @@ def export_gedcom():
 
 
 @app.post("/api/media/sync")
-def trigger_media_sync():
+def trigger_media_sync(_user: Dict[str, Any] = Depends(require_editor)):
     with _tree_lock:
         tree = _load_tree()
     stats = sync_media_files(tree, MEDIA_DIR)
