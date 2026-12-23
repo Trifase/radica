@@ -481,7 +481,11 @@ def create_person(payload: Dict[str, Any] = Body(...), _user: Dict[str, Any] = D
             "cause": str(payload.get("deathCause", "")).strip(),
             "age": str(payload.get("deathAge", "")).strip(),
         })
-        is_deceased = bool(payload.get("isDeceased")) or bool(death_blk["date"] or death_blk["place"] or death_blk["cause"])
+        is_deceased = (
+            bool(payload.get("isDeceased"))
+            or bool(death_blk["date"] or death_blk["place"] or death_blk["cause"])
+            or (birth_blk.get("year") is not None and birth_blk["year"] < 1900)
+        )
 
         new_person = {
             "id": new_id,

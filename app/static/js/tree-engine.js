@@ -56,17 +56,69 @@ window.TreeEngine = (function () {
       .replace(/'/g, "&#039;");
   }
 
+  const GEDCOM_MODIFIERS_IT = {
+    ABT: "circa",
+    ABOUT: "circa",
+    EST: "stimato",
+    CAL: "calcolato",
+    BEF: "prima del",
+    BEFORE: "prima del",
+    AFT: "dopo il",
+    AFTER: "dopo il",
+    FROM: "dal",
+    TO: "al",
+    BET: "tra",
+    AND: "e",
+  };
+
+  const GEDCOM_MONTHS_IT = {
+    JAN: "gen",
+    FEB: "feb",
+    MAR: "mar",
+    APR: "apr",
+    MAY: "mag",
+    JUN: "giu",
+    JUL: "lug",
+    AUG: "ago",
+    SEP: "set",
+    OCT: "ott",
+    NOV: "nov",
+    DEC: "dic",
+  };
+
+  function localizeDateDisplay(str) {
+    if (!str) return "";
+    return String(str)
+      .trim()
+      .split(/\s+/)
+      .map((tok) => {
+        const up = tok.toUpperCase();
+        if (GEDCOM_MODIFIERS_IT[up]) return GEDCOM_MODIFIERS_IT[up];
+        if (GEDCOM_MONTHS_IT[up]) return GEDCOM_MONTHS_IT[up];
+        return tok.toLowerCase();
+      })
+      .join(" ");
+  }
+
+  function isPersonDeceased(p) {
+    if (!p) return false;
+    if (p.isDeceased) return true;
+    if (p.birth?.year && Number(p.birth.year) < 1900) return true;
+    if (p.death?.date || p.death?.year || p.burial?.date || p.burial?.year) return true;
+    return false;
+  }
+
   function getLifeYears(p) {
     if (!p) return "";
-    const b = p.birth?.dateDisplay || (p.birth?.year ? String(p.birth.year) : "");
-    const d = p.death?.dateDisplay || (p.death?.year ? String(p.death.year) : "");
+    const deceased = isPersonDeceased(p);
+    const b = localizeDateDisplay(p.birth?.dateDisplay || p.birth?.date || (p.birth?.year ? String(p.birth.year) : ""));
+    const d = localizeDateDisplay(p.death?.dateDisplay || p.death?.date || (p.death?.year ? String(p.death.year) : ""));
     if (p.birth?.year && p.death?.year) return `${p.birth.year} – ${p.death.year}`;
-    if (b && !p.isDeceased) return `n. ${b.toLowerCase()}`;
-    if (b && d) return `${b.toLowerCase()} – ${d.toLowerCase()}`;
-    if (b && p.isDeceased) return `n. ${b.toLowerCase()} – †`;
-    if (d) return `† ${d.toLowerCase()}`;
-    if (p.isDeceased) return "Deceduto/a";
-    return "Vivente";
+    if (b && d) return `${b} – ${d}`;
+    if (b && !deceased) return `n. ${b}`;
+    if (b && deceased) return `n. ${b} – †`;
+    if (d) return `† ${d}`;
+    return "";
   }
 
   function getInitials(p) {
@@ -76,6 +128,37 @@ window.TreeEngine = (function () {
     const i1 = g ? g[0].toUpperCase() : "";
     const i2 = s ? s[0].toUpperCase() : "";
     return i1 + i2 || "?";
+  }
+
+  /**
+   * Returns crisp, recognizable silhouette paths in a 64x64 viewBox for M, F, or U.
+   */
+  function getAvatarSilhouettePaths(sex) {
+    if (sex === "F") {
+      // Feminine silhouette: longer hair framing face down to shoulders + softly sloped bust
+      return `
+        <path class="avatar-silhouette" d="M32 10c-9.2 0-15.4 6.4-16 16.5-.3 5.4-1.5 10.6-3.6 13.8 2.2 1.2 4.8 1.9 7.6 2.1v-5.8c0-1.4.4-2.8 1.2-4.1.6 3.5 3.3 7.2 6.8 8.3v2.5c-8.2 1.8-14.4 7.7-15.4 16.7h38.8c-1-9-7.2-14.9-15.4-16.7v-2.5c3.5-1.1 6.2-4.8 6.8-8.3.8 1.3 1.2 2.7 1.2 4.1v5.8c2.8-.2 5.4-.9 7.6-2.1-2.1-3.2-3.3-8.4-3.6-13.8C47.4 16.4 41.2 10 32 10z" />
+        <ellipse class="avatar-silhouette-face" cx="32" cy="27.5" rx="8.6" ry="10.2" />
+      `;
+    }
+    if (sex === "M") {
+      // Masculine silhouette: short-hair head + broader structured shoulders
+      return `
+        <path class="avatar-silhouette" d="M32 12c-6.4 0-11 4.9-11 11.4 0 5.9 3.6 10.6 8.3 11.6v2.7c-9.9 1.6-17.5 8.1-18.8 18.3h43c-1.3-10.2-8.9-16.7-18.8-18.3V35c4.7-1 8.3-5.7 8.3-11.6C43 16.9 38.4 12 32 12z" />
+      `;
+    }
+    // Neutral / unknown silhouette
+    return `
+      <circle class="avatar-silhouette" cx="32" cy="24" r="10.5" />
+      <path class="avatar-silhouette" d="M12.5 56c1.5-10.4 9.2-17 19.5-17s18 6.6 19.5 17z" />
+    `;
+  }
+
+  function getAvatarSilhouetteSvg(sex) {
+    const cls = sex === "M" ? "sex-m" : sex === "F" ? "sex-f" : "sex-u";
+    return `<svg class="avatar-silhouette-svg ${cls}" viewBox="0 0 64 64" aria-hidden="true">${getAvatarSilhouettePaths(
+      sex
+    )}</svg>`;
   }
 
   /**
@@ -264,6 +347,15 @@ window.TreeEngine = (function () {
       });
 
       let lastTouchDist = null;
+      let lastTouchMidX = 0;
+      let lastTouchMidY = 0;
+      let touchStartClientX = 0;
+      let touchStartClientY = 0;
+
+      // Prevent iOS Safari proprietary pinch-zoom gestures on the SVG canvas
+      this.svg.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+      this.svg.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+
       this.svg.addEventListener(
         "touchstart",
         (e) => {
@@ -271,44 +363,82 @@ window.TreeEngine = (function () {
             this.panMoved = false;
             if (e.target.closest(".node-action-btn")) return;
             this.isPanning = true;
-            this.panStartX = e.touches[0].clientX - this.tx;
-            this.panStartY = e.touches[0].clientY - this.ty;
+            touchStartClientX = e.touches[0].clientX;
+            touchStartClientY = e.touches[0].clientY;
+            this.panStartX = touchStartClientX - this.tx;
+            this.panStartY = touchStartClientY - this.ty;
           } else if (e.touches.length === 2) {
+            e.preventDefault();
             this.isPanning = false;
+            this.panMoved = true;
+            this._hideFanTooltip();
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             lastTouchDist = Math.hypot(dx, dy);
+            lastTouchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            lastTouchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
           }
         },
-        { passive: true }
+        { passive: false }
       );
 
       this.svg.addEventListener(
         "touchmove",
         (e) => {
           if (e.touches.length === 1 && this.isPanning) {
-            this.panMoved = true;
+            e.preventDefault();
+            const moveDist = Math.hypot(
+              e.touches[0].clientX - touchStartClientX,
+              e.touches[0].clientY - touchStartClientY
+            );
+            if (moveDist > 6) {
+              this.panMoved = true;
+              this._hideFanTooltip();
+            }
             this.tx = e.touches[0].clientX - this.panStartX;
             this.ty = e.touches[0].clientY - this.panStartY;
             this._applyTransform();
           } else if (e.touches.length === 2 && lastTouchDist) {
+            e.preventDefault();
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             const dist = Math.hypot(dx, dy);
+            const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+
+            // Pan along with the 2-finger midpoint
+            this.tx += midX - lastTouchMidX;
+            this.ty += midY - lastTouchMidY;
+            lastTouchMidX = midX;
+            lastTouchMidY = midY;
+
             const factor = dist / lastTouchDist;
             lastTouchDist = dist;
-            const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-            const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            const rect = this.svg.getBoundingClientRect();
+            const cx = midX - rect.left;
+            const cy = midY - rect.top;
             this.zoomAtPoint(factor, cx, cy);
           }
         },
-        { passive: true }
+        { passive: false }
       );
 
-      this.svg.addEventListener("touchend", () => {
-        this.isPanning = false;
-        lastTouchDist = null;
-      });
+      const handleTouchEnd = (e) => {
+        if (e.touches.length === 1) {
+          // Transition smoothly from 2-finger pinch back to 1-finger pan without jumping
+          this.isPanning = true;
+          this.panMoved = true;
+          lastTouchDist = null;
+          this.panStartX = e.touches[0].clientX - this.tx;
+          this.panStartY = e.touches[0].clientY - this.ty;
+        } else if (e.touches.length === 0) {
+          this.isPanning = false;
+          lastTouchDist = null;
+        }
+      };
+
+      this.svg.addEventListener("touchend", handleTouchEnd);
+      this.svg.addEventListener("touchcancel", handleTouchEnd);
 
       this.svg.addEventListener(
         "wheel",
@@ -3187,11 +3317,14 @@ window.TreeEngine = (function () {
         const dispSurname =
           (p.surname || "").length > 18 ? (p.surname || "").slice(0, 17) + "…" : p.surname || "";
 
-        const clipId = `avatar-clip-${n.id.replace(/[^a-zA-Z0-9]/g, "")}`;
+        const safeId = n.id.replace(/[^a-zA-Z0-9]/g, "");
+        const clipId = `avatar-clip-${safeId}`;
+        const cardClipId = `card-clip-${safeId}`;
         const avatarR = this.compactCards ? 20 : 26;
         const avatarCx = this.compactCards ? 28 : 36;
         const avatarCy = n.h / 2;
         const textX = this.compactCards ? 55 : 70;
+        const deceased = isPersonDeceased(p);
 
         let avatarMarkup = "";
         if (p.primaryPhoto) {
@@ -3207,11 +3340,33 @@ window.TreeEngine = (function () {
                    clip-path="url(#${clipId})" />
           `;
         } else {
+          const silScale = (avatarR * 2) / 64;
+          const silX = avatarCx - avatarR;
+          const silY = avatarCy - avatarR;
           avatarMarkup = `
+            <clipPath id="${clipId}">
+              <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" />
+            </clipPath>
             <circle cx="${avatarCx}" cy="${avatarCy}" r="${avatarR}" class="avatar-fallback" />
-            <text x="${avatarCx}" y="${avatarCy + 5}" text-anchor="middle" class="avatar-initials">${escapeXml(
-            getInitials(p)
-          )}</text>
+            <g clip-path="url(#${clipId})" transform="translate(${silX.toFixed(1)}, ${silY.toFixed(1)}) scale(${silScale.toFixed(4)})">
+              ${getAvatarSilhouettePaths(p.sex)}
+            </g>
+          `;
+        }
+
+        // Top-left black mourning corner ribbon for deceased individuals
+        let mourningRibbonMarkup = "";
+        if (deceased) {
+          const r1 = this.compactCards ? 8 : 10;
+          const r2 = this.compactCards ? 16 : 20;
+          mourningRibbonMarkup = `
+            <clipPath id="${cardClipId}">
+              <rect x="1" y="1" width="${n.w - 2}" height="${n.h - 2}" rx="9" />
+            </clipPath>
+            <g clip-path="url(#${cardClipId})" class="mourning-ribbon-group">
+              <title>Deceduto/a</title>
+              <polygon points="0,${r1} ${r1},0 ${r2},0 0,${r2}" class="mourning-ribbon" />
+            </g>
           `;
         }
 
@@ -3259,17 +3414,18 @@ window.TreeEngine = (function () {
 
         let mrcaBadgeMarkup = "";
         const isAiUnverified = typeof p.notes === "string" && p.notes.includes("[DA VERIFICARE");
+        const badgeX = deceased ? 22 : 10;
         if (isMrca) {
           mrcaBadgeMarkup = `
-            <rect x="10" y="-11" width="104" height="19" rx="9.5" class="mrca-badge-rect" />
-            <text x="62" y="2" text-anchor="middle" class="mrca-badge-text">★ Antenato Comune</text>
+            <rect x="${badgeX}" y="-11" width="104" height="19" rx="9.5" class="mrca-badge-rect" />
+            <text x="${badgeX + 52}" y="2" text-anchor="middle" class="mrca-badge-text">★ Antenato Comune</text>
           `;
         } else if (isAiUnverified) {
           mrcaBadgeMarkup = `
             <g class="ai-verify-badge">
-              <title>Trovato automaticamente nell'Archivio di Palma di Montechiaro — rimuovi [DA VERIFICARE] dalle note dopo il controllo</title>
-              <rect x="10" y="-11" width="96" height="18" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.3" />
-              <text x="58" y="1.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">✦ Da verificare</text>
+              <title>Trovato automaticamente nell'Archivio di Palma di Montechiaro — clicca sulla scheda e poi su "Segna verificato"</title>
+              <rect x="${badgeX}" y="-11" width="96" height="18" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.3" />
+              <text x="${badgeX + 48}" y="1.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">✦ Da verificare</text>
             </g>
           `;
         }
@@ -3278,6 +3434,7 @@ window.TreeEngine = (function () {
           ${hiddenBranchMarkup}
           ${bottomAddTabMarkup}
           <rect x="0" y="0" width="${n.w}" height="${n.h}" rx="10" class="card-bg" filter="url(#card-shadow)" />
+          ${mourningRibbonMarkup}
           ${avatarMarkup}
           <text x="${textX}" y="${this.compactCards ? 23 : 29}" class="card-given-name">${escapeXml(
           dispGiven
@@ -3549,6 +3706,8 @@ window.TreeEngine = (function () {
     Visualizer,
     getLifeYears,
     getInitials,
+    getAvatarSilhouetteSvg,
+    isPersonDeceased,
     escapeXml,
   };
 })();

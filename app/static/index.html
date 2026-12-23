@@ -2,12 +2,15 @@
 <html lang="it" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#131c31" />
   <title>Ràdica — Albero Genealogico</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=2.0" />
+  <link rel="stylesheet" href="/css/styles.css?v=2.2" />
 </head>
 <body>
   <!-- TOP HEADER -->
@@ -24,39 +27,53 @@
     <nav class="mode-switcher" aria-label="Modalità di visualizzazione">
       <button class="mode-btn active" data-mode="focus" title="Albero concentrato su una persona (Antenati + Discendenti)">
         <span class="mode-icon">🎯</span>
-        <span>Persona</span>
+        <span class="mode-label-full">Persona</span>
+        <span class="mode-label-short">Persona</span>
       </button>
       <button class="mode-btn" data-mode="fan" title="Ventaglio degli Antenati interattivo">
         <span class="mode-icon">🪭</span>
-        <span>Ventaglio Antenati</span>
+        <span class="mode-label-full">Ventaglio Antenati</span>
+        <span class="mode-label-short">Ventaglio</span>
       </button>
       <button class="mode-btn" data-mode="branches" title="Vista organizzata per rami familiari con connessioni tra rami">
         <span class="mode-icon">🌿</span>
-        <span>Vista Rami</span>
+        <span class="mode-label-full">Vista Rami</span>
+        <span class="mode-label-short">Rami</span>
       </button>
       <button class="mode-btn" data-mode="full" title="Albero genealogico completo unificato dall'alto in basso con tutte le generazioni">
         <span class="mode-icon">🌳</span>
-        <span>Vista Completa</span>
+        <span class="mode-label-full">Vista Completa</span>
+        <span class="mode-label-short">Completo</span>
       </button>
       <button class="mode-btn" data-mode="table" title="Elenco anagrafico completo e filtri">
         <span class="mode-icon">📋</span>
-        <span>Elenco</span>
+        <span class="mode-label-full">Elenco</span>
+        <span class="mode-label-short">Elenco</span>
       </button>
     </nav>
 
     <!-- INSTANT SEARCH -->
-    <div class="search-wrapper">
+    <div id="search-wrapper" class="search-wrapper">
       <div class="search-input-box">
         <span class="search-icon">🔍</span>
         <input
-          type="text"
+          type="search"
           id="global-search"
           placeholder="Cerca nome, cognome, luogo, anno... (Ctrl+K)"
           autocomplete="off"
+          enterkeyhint="search"
         />
-        <button id="clear-search-btn" class="search-clear hidden" title="Pulisci">✕</button>
+        <button id="clear-search-btn" class="search-clear hidden" type="button" title="Pulisci">✕</button>
+        <button id="mobile-search-close" class="mobile-search-close" type="button" aria-label="Chiudi ricerca">Annulla</button>
       </div>
       <div id="search-results-dropdown" class="search-dropdown hidden"></div>
+    </div>
+
+    <!-- MOBILE HEADER ACTIONS (visible only on mobile) -->
+    <div class="mobile-topbar-actions">
+      <button id="mobile-search-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Cerca persona" title="Cerca">🔍</button>
+      <button id="mobile-options-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Opzioni vista" title="Opzioni vista">⚙️</button>
+      <button id="mobile-menu-btn" class="icon-btn mobile-icon-btn" type="button" aria-label="Menu azioni" title="Menu">⋯</button>
     </div>
 
     <!-- TOP ACTIONS -->
@@ -304,6 +321,9 @@
               </button>
               <button id="drawer-set-root-btn" class="mini-pill-btn" title="Imposta come persona principale all'avvio">
                 ⭐ Imposta radice
+              </button>
+              <button id="drawer-verify-btn" class="mini-pill-btn verify-pill hidden" title="Rimuovi il tag Da verificare dopo aver controllato i dati">
+                ✓ Segna verificato
               </button>
             </div>
           </div>
@@ -637,11 +657,69 @@
     </div>
   </div>
 
+  <!-- MOBILE ACTIONS BOTTOM SHEET -->
+  <div id="mobile-menu-sheet" class="mobile-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Menu azioni">
+    <div class="mobile-sheet-card">
+      <div class="mobile-sheet-handle"></div>
+      <div class="mobile-sheet-header">
+        <h3>Azioni &amp; Impostazioni</h3>
+        <button id="close-mobile-menu-btn" class="icon-btn sm" type="button" aria-label="Chiudi menu">✕</button>
+      </div>
+      <div class="mobile-sheet-list">
+        <button id="mobile-action-kinship" class="mobile-sheet-item" type="button">
+          <span class="mobile-sheet-icon">🔗</span>
+          <span class="mobile-sheet-text">
+            <strong>Calcola Parentela</strong>
+            <small>Trova ed evidenzia il legame tra due persone</small>
+          </span>
+        </button>
+        <button id="mobile-action-new-person" class="mobile-sheet-item primary-item" type="button">
+          <span class="mobile-sheet-icon">➕</span>
+          <span class="mobile-sheet-text">
+            <strong>Nuova Persona</strong>
+            <small>Aggiungi una persona all'albero</small>
+          </span>
+        </button>
+        <button id="mobile-action-import" class="mobile-sheet-item" type="button">
+          <span class="mobile-sheet-icon">📥</span>
+          <span class="mobile-sheet-text">
+            <strong>Importa GEDCOM</strong>
+            <small>Carica un file .ged</small>
+          </span>
+        </button>
+        <a href="/api/gedcom/export" id="mobile-action-export" class="mobile-sheet-item">
+          <span class="mobile-sheet-icon">📤</span>
+          <span class="mobile-sheet-text">
+            <strong>Esporta .GED</strong>
+            <small>Scarica l'albero in formato GEDCOM</small>
+          </span>
+        </a>
+        <button id="mobile-action-theme" class="mobile-sheet-item" type="button">
+          <span class="mobile-sheet-icon" id="mobile-theme-icon">🌙</span>
+          <span class="mobile-sheet-text">
+            <strong id="mobile-theme-label">Tema Chiaro</strong>
+            <small>Cambia aspetto dell'interfaccia</small>
+          </span>
+        </button>
+      </div>
+      <div id="mobile-sso-section" class="mobile-sso-section hidden">
+        <div class="mobile-sso-user">
+          <span id="mobile-sso-name" class="user-bar-name"></span>
+          <span id="mobile-sso-role" class="user-role-badge"></span>
+        </div>
+        <div class="mobile-sso-links">
+          <a id="mobile-sso-manage" href="#" target="_blank" rel="noopener" class="action-btn hidden">👥 Gestisci Utenti</a>
+          <a id="mobile-sso-logout" href="/outpost.goauthentik.io/sign_out" class="action-btn">🚪 Esci</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION -->
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/js/kinship.js?v=1.7"></script>
-  <script src="/js/tree-engine.js?v=2.0"></script>
-  <script src="/js/app.js?v=2.0"></script>
+  <script src="/js/tree-engine.js?v=2.2"></script>
+  <script src="/js/app.js?v=2.2"></script>
 </body>
 </html>

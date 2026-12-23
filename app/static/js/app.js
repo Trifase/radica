@@ -16,6 +16,8 @@
   // Relationship modal state
   let relModalMode = "create"; // 'create' | 'existing'
 
+  const isMobileViewport = () => window.matchMedia("(max-width: 768px)").matches;
+
   // DOM Elements
   const treeTitleEl = document.getElementById("tree-title");
   const treeStatsEl = document.getElementById("tree-stats");
@@ -24,6 +26,9 @@
   const minimapContainer = document.getElementById("minimap-container");
   const viewOptionsBar = document.getElementById("view-options-bar");
   const canvasControls = document.getElementById("canvas-controls");
+  const searchWrapper = document.getElementById("search-wrapper");
+  const mobileOptionsBtn = document.getElementById("mobile-options-btn");
+  const mobileMenuSheet = document.getElementById("mobile-menu-sheet");
 
   // Search
   const globalSearchInput = document.getElementById("global-search");
@@ -51,6 +56,14 @@
 
   function escapeHtml(s) {
     return window.TreeEngine.escapeXml(s);
+  }
+
+  function renderAvatarHtml(p, className = "res-avatar") {
+    if (p?.primaryPhoto) {
+      return `<img src="${escapeHtml(p.primaryPhoto)}" class="${className}" loading="lazy" alt="${escapeHtml(p.fullName || "")}" />`;
+    }
+    const sexCls = p?.sex === "M" ? "sex-m" : p?.sex === "F" ? "sex-f" : "sex-u";
+    return `<div class="${className} avatar-silhouette-wrap ${sexCls}">${window.TreeEngine.getAvatarSilhouetteSvg(p?.sex)}</div>`;
   }
 
   async function apiCall(url, options = {}) {
@@ -101,6 +114,27 @@
       }
       if (logoutBtn && currentUser.logoutUrl) {
         logoutBtn.href = currentUser.logoutUrl;
+      }
+
+      const mobileSso = document.getElementById("mobile-sso-section");
+      if (mobileSso) {
+        mobileSso.classList.remove("hidden");
+        const mName = document.getElementById("mobile-sso-name");
+        const mRole = document.getElementById("mobile-sso-role");
+        const mManage = document.getElementById("mobile-sso-manage");
+        const mLogout = document.getElementById("mobile-sso-logout");
+        if (mName) mName.textContent = currentUser.displayName || currentUser.username || "";
+        if (mRole) {
+          mRole.textContent = currentUser.roleLabel || currentUser.role;
+          mRole.className = `user-role-badge role-${currentUser.role}`;
+        }
+        if (mManage && currentUser.manageUsersUrl) {
+          mManage.href = currentUser.manageUsersUrl;
+          mManage.classList.remove("hidden");
+        }
+        if (mLogout && currentUser.logoutUrl) {
+          mLogout.href = currentUser.logoutUrl;
+        }
       }
     }
   }
@@ -154,7 +188,14 @@
 
       visualizer.setData(treeData, focusId);
       if (initial && focusId) {
-        selectPerson(focusId, false);
+        if (isMobileViewport()) {
+          // On mobile, keep the tree canvas unobstructed on initial load
+          selectedPersonId = focusId;
+          visualizer.selectedPersonId = focusId;
+          populateDrawer(focusId);
+        } else {
+          selectPerson(focusId, false);
+        }
         kinshipPersonA = focusId;
         updateKinshipInputsUI();
       } else if (selectedPersonId && treeData.individuals[selectedPersonId]) {
@@ -216,6 +257,11 @@
     if (mode === "table") {
       canvasContainer.classList.add("hidden");
       viewOptionsBar.classList.add("hidden");
+      viewOptionsBar.classList.remove("mobile-open");
+      if (mobileOptionsBtn) {
+        mobileOptionsBtn.classList.add("hidden");
+        mobileOptionsBtn.classList.remove("active");
+      }
       canvasControls.classList.add("hidden");
       tableContainer.classList.remove("hidden");
       renderPeopleTable();
@@ -223,6 +269,11 @@
       tableContainer.classList.add("hidden");
       canvasContainer.classList.remove("hidden");
       viewOptionsBar.classList.remove("hidden");
+      viewOptionsBar.classList.remove("mobile-open");
+      if (mobileOptionsBtn) {
+        mobileOptionsBtn.classList.remove("hidden");
+        mobileOptionsBtn.classList.remove("active");
+      }
       canvasControls.classList.remove("hidden");
       visualizer.mode = mode;
       syncToolbarOptionsToVisualizer();
@@ -259,7 +310,11 @@
     }
     visualizer.render(true);
     populateDrawer(personId);
-    personDrawer.classList.remove("hidden");
+    if (isMobileViewport()) {
+      personDrawer.classList.add("hidden");
+    } else {
+      personDrawer.classList.remove("hidden");
+    }
     showToast(`Albero centrato su ${treeData.individuals[personId].fullName}`);
   }
 
@@ -321,9 +376,8 @@
           .map((p) => {
             const years = window.TreeEngine.getLifeYears(p);
             const place = p.birth?.place || p.death?.place || "";
-            const avatar = p.primaryPhoto
-              ? `<img src="${escapeHtml(p.primaryPhoto)}" class="res-avatar" />`
-              : `<div class="res-avatar">${escapeHtml(window.TreeEngine.getInitials(p))}</div>`;
+            const avatar = renderAvatarHtml(p, "res-avatar");
+            const metaParts = [years, place ? "📍 " + place : ""].filter(Boolean);
             return `
               <div class="search-result-item" data-pid="${p.id}">
                 ${avatar}
@@ -331,7 +385,7 @@
                   <div class="res-name">${escapeHtml(p.fullName)} ${
               p.marriedSurname ? `<small>(${escapeHtml(p.marriedSurname)})</small>` : ""
             }</div>
-                  <div class="res-meta">${escapeHtml(years)}${place ? " • 📍 " + escapeHtml(place) : ""}</div>
+                  <div class="res-meta">${escapeHtml(metaParts.join(" • "))}</div>
                 </div>
               </div>
             `;
@@ -346,6 +400,8 @@
       if (item && item.dataset.pid) {
         const pid = item.dataset.pid;
         searchDropdown.classList.add("hidden");
+        if (searchWrapper) searchWrapper.classList.remove("mobile-open");
+        globalSearchInput.blur();
         selectPerson(pid, true);
       }
     });
@@ -356,8 +412,117 @@
       searchDropdown.classList.add("hidden");
     });
 
+    const closeMobileSearch = () => {
+      if (searchWrapper) searchWrapper.classList.remove("mobile-open");
+      searchDropdown.classList.add("hidden");
+      globalSearchInput.blur();
+    };
+
+    const mobileSearchBtn = document.getElementById("mobile-search-btn");
+    if (mobileSearchBtn) {
+      mobileSearchBtn.addEventListener("click", () => {
+        if (viewOptionsBar) viewOptionsBar.classList.remove("mobile-open");
+        if (mobileOptionsBtn) mobileOptionsBtn.classList.remove("active");
+        if (mobileMenuSheet) mobileMenuSheet.classList.add("hidden");
+        if (searchWrapper) searchWrapper.classList.add("mobile-open");
+        setTimeout(() => globalSearchInput.focus(), 50);
+      });
+    }
+
+    const mobileSearchClose = document.getElementById("mobile-search-close");
+    if (mobileSearchClose) {
+      mobileSearchClose.addEventListener("click", closeMobileSearch);
+    }
+
+    if (mobileOptionsBtn) {
+      mobileOptionsBtn.addEventListener("click", () => {
+        const willOpen = !viewOptionsBar.classList.contains("mobile-open");
+        viewOptionsBar.classList.toggle("mobile-open", willOpen);
+        mobileOptionsBtn.classList.toggle("active", willOpen);
+      });
+    }
+
+    // Close mobile options popover when tapping the canvas
+    canvasContainer.addEventListener("touchstart", () => {
+      if (viewOptionsBar.classList.contains("mobile-open")) {
+        viewOptionsBar.classList.remove("mobile-open");
+        if (mobileOptionsBtn) mobileOptionsBtn.classList.remove("active");
+      }
+    }, { passive: true });
+
+    // Mobile bottom action sheet
+    const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+    const closeMobileMenuBtn = document.getElementById("close-mobile-menu-btn");
+    const closeMobileMenu = () => {
+      if (mobileMenuSheet) mobileMenuSheet.classList.add("hidden");
+    };
+
+    if (mobileMenuBtn && mobileMenuSheet) {
+      mobileMenuBtn.addEventListener("click", () => {
+        closeMobileSearch();
+        viewOptionsBar.classList.remove("mobile-open");
+        if (mobileOptionsBtn) mobileOptionsBtn.classList.remove("active");
+        mobileMenuSheet.classList.remove("hidden");
+      });
+    }
+    if (closeMobileMenuBtn) {
+      closeMobileMenuBtn.addEventListener("click", closeMobileMenu);
+    }
+    if (mobileMenuSheet) {
+      mobileMenuSheet.addEventListener("click", (e) => {
+        if (e.target === mobileMenuSheet) closeMobileMenu();
+      });
+    }
+
+    const toggleTheme = () => {
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", next);
+      document.getElementById("theme-toggle-btn").textContent = next === "dark" ? "🌙" : "☀️";
+      const mIcon = document.getElementById("mobile-theme-icon");
+      const mLabel = document.getElementById("mobile-theme-label");
+      if (mIcon) mIcon.textContent = next === "dark" ? "🌙" : "☀️";
+      if (mLabel) mLabel.textContent = next === "dark" ? "Tema Chiaro" : "Tema Scuro";
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", next === "dark" ? "#131c31" : "#ffffff");
+      visualizer.render(false);
+    };
+
+    const mobileActKinship = document.getElementById("mobile-action-kinship");
+    if (mobileActKinship) {
+      mobileActKinship.addEventListener("click", () => {
+        closeMobileMenu();
+        document.getElementById("toggle-kinship-btn").click();
+      });
+    }
+    const mobileActNew = document.getElementById("mobile-action-new-person");
+    if (mobileActNew) {
+      mobileActNew.addEventListener("click", () => {
+        closeMobileMenu();
+        openRelationshipModal(null, null);
+      });
+    }
+    const mobileActImport = document.getElementById("mobile-action-import");
+    if (mobileActImport) {
+      mobileActImport.addEventListener("click", () => {
+        closeMobileMenu();
+        document.getElementById("import-modal").classList.remove("hidden");
+      });
+    }
+    const mobileActExport = document.getElementById("mobile-action-export");
+    if (mobileActExport) {
+      mobileActExport.addEventListener("click", closeMobileMenu);
+    }
+    const mobileActTheme = document.getElementById("mobile-action-theme");
+    if (mobileActTheme) {
+      mobileActTheme.addEventListener("click", () => {
+        toggleTheme();
+        closeMobileMenu();
+      });
+    }
+
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-wrapper")) {
+      if (!e.target.closest(".search-wrapper") && !e.target.closest("#mobile-search-btn")) {
         searchDropdown.classList.add("hidden");
       }
     });
@@ -367,7 +532,8 @@
         e.preventDefault();
         globalSearchInput.focus();
       } else if (e.key === "Escape") {
-        searchDropdown.classList.add("hidden");
+        closeMobileSearch();
+        closeMobileMenu();
         document.getElementById("media-lightbox").classList.add("hidden");
         document.getElementById("relationship-modal").classList.add("hidden");
         document.getElementById("import-modal").classList.add("hidden");
@@ -375,13 +541,7 @@
     });
 
     // Theme toggle
-    document.getElementById("theme-toggle-btn").addEventListener("click", () => {
-      const html = document.documentElement;
-      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      html.setAttribute("data-theme", next);
-      document.getElementById("theme-toggle-btn").textContent = next === "dark" ? "🌙" : "☀️";
-      visualizer.render(false);
-    });
+    document.getElementById("theme-toggle-btn").addEventListener("click", toggleTheme);
 
     // Topbar buttons
     document.getElementById("new-person-top-btn").addEventListener("click", () => {
@@ -672,6 +832,9 @@
 
     document.getElementById("drawer-kinship-btn").addEventListener("click", () => {
       if (!selectedPersonId) return;
+      if (isMobileViewport()) {
+        personDrawer.classList.add("hidden");
+      }
       const panel = document.getElementById("kinship-panel");
       panel.classList.remove("hidden");
       document.getElementById("toggle-kinship-btn").classList.add("active");
@@ -699,6 +862,32 @@
         showToast(err.message, true);
       }
     });
+
+    const verifyBtn = document.getElementById("drawer-verify-btn");
+    if (verifyBtn) {
+      verifyBtn.addEventListener("click", async () => {
+        if (!selectedPersonId || !currentUser.canEdit) return;
+        const p = treeData.individuals[selectedPersonId];
+        if (!p) return;
+        const cleanedNotes = String(p.notes || "")
+          .replace(/\[DA VERIFICARE[^\]]*\]\s*/gi, "")
+          .replace(/^\s*\n+/, "")
+          .trim();
+        try {
+          const res = await apiCall(`/api/person/${encodeURIComponent(selectedPersonId)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notes: cleanedNotes }),
+          });
+          treeData.individuals[selectedPersonId] = res.person;
+          visualizer.render(false);
+          populateDrawer(selectedPersonId);
+          showToast(`✓ ${p.fullName} segnato come verificato`);
+        } catch (err) {
+          showToast("Errore: " + err.message, true);
+        }
+      });
+    }
 
     // Save person form
     document.getElementById("person-edit-form").addEventListener("submit", async (e) => {
@@ -859,14 +1048,23 @@
 
     drawerFullName.textContent = p.fullName;
     const years = window.TreeEngine.getLifeYears(p);
-    drawerLifeSummary.textContent = `${years}${p.occupation ? " • " + p.occupation : ""}`;
+    const summaryParts = [years, p.occupation].filter(Boolean);
+    drawerLifeSummary.textContent = summaryParts.join(" • ") || "—";
 
+    drawerAvatar.classList.remove("sex-m", "sex-f", "sex-u");
+    drawerAvatar.classList.add(p.sex === "M" ? "sex-m" : p.sex === "F" ? "sex-f" : "sex-u");
     if (p.primaryPhoto) {
       drawerAvatar.innerHTML = `<img src="${escapeHtml(p.primaryPhoto)}" alt="${escapeHtml(p.fullName)}" />`;
       drawerAvatar.onclick = () => openLightbox(p.primaryPhoto, p.fullName);
     } else {
-      drawerAvatar.innerHTML = `<span>${escapeHtml(window.TreeEngine.getInitials(p))}</span>`;
+      drawerAvatar.innerHTML = window.TreeEngine.getAvatarSilhouetteSvg(p.sex);
       drawerAvatar.onclick = null;
+    }
+
+    const verifyBtn = document.getElementById("drawer-verify-btn");
+    if (verifyBtn) {
+      const isUnverified = typeof p.notes === "string" && p.notes.includes("[DA VERIFICARE");
+      verifyBtn.classList.toggle("hidden", !(isUnverified && currentUser.canEdit));
     }
 
     // 1. Profile Form
@@ -906,10 +1104,9 @@
   }
 
   function renderPersonMiniCard(person, roleSub, unlinkPayload = null) {
-    const avatar = person.primaryPhoto
-      ? `<img src="${escapeHtml(person.primaryPhoto)}" class="res-avatar" />`
-      : `<div class="res-avatar">${escapeHtml(window.TreeEngine.getInitials(person))}</div>`;
+    const avatar = renderAvatarHtml(person, "res-avatar");
     const years = window.TreeEngine.getLifeYears(person);
+    const subParts = [roleSub, years].filter(Boolean);
     const unlinkBtn = unlinkPayload
       ? `<button class="icon-btn sm unlink-rel-btn" data-unlink='${JSON.stringify(
           unlinkPayload
@@ -922,7 +1119,7 @@
           ${avatar}
           <div class="rel-card-info">
             <div class="rel-card-name">${escapeHtml(person.fullName)}</div>
-            <div class="rel-card-sub">${escapeHtml(roleSub)} • ${escapeHtml(years)}</div>
+            <div class="rel-card-sub">${escapeHtml(subParts.join(" • "))}</div>
           </div>
         </div>
         ${unlinkBtn}
@@ -1570,9 +1767,9 @@
     if (photoFilter === "with_photo") {
       list = list.filter((p) => Boolean(p.primaryPhoto));
     } else if (photoFilter === "living") {
-      list = list.filter((p) => !p.isDeceased);
+      list = list.filter((p) => !window.TreeEngine.isPersonDeceased(p));
     } else if (photoFilter === "deceased") {
-      list = list.filter((p) => p.isDeceased);
+      list = list.filter((p) => window.TreeEngine.isPersonDeceased(p));
     }
 
     list.sort((a, b) => {
@@ -1597,9 +1794,8 @@
     const tbody = document.getElementById("people-table-body");
     tbody.innerHTML = list
       .map((p) => {
-        const avatar = p.primaryPhoto
-          ? `<img src="${escapeHtml(p.primaryPhoto)}" class="res-avatar" loading="lazy" />`
-          : `<div class="res-avatar">${escapeHtml(window.TreeEngine.getInitials(p))}</div>`;
+        const avatar = renderAvatarHtml(p, "res-avatar");
+        const deceased = window.TreeEngine.isPersonDeceased(p);
 
         const parents = window.KinshipEngine.getParents(treeData, p.id)
           .map((par) => treeData.individuals[par.id]?.fullName)
@@ -1610,6 +1806,8 @@
           .map((sp) => treeData.individuals[sp.id]?.fullName)
           .filter(Boolean)
           .join(", ");
+
+        const deathDateStr = p.death?.dateDisplay || p.death?.date || "";
 
         return `
         <tr>
@@ -1629,7 +1827,11 @@
           </td>
           <td>
             <div>${
-              p.isDeceased ? escapeHtml(p.death?.dateDisplay || p.death?.date || "Deceduto/a") : "Vivente"
+              deathDateStr
+                ? escapeHtml(deathDateStr)
+                : deceased
+                ? `<span class="table-mourning-dot" title="Deceduto/a"></span>`
+                : "—"
             }</div>
             <div class="res-meta">${escapeHtml(p.death?.place || "")}</div>
           </td>

@@ -360,18 +360,23 @@ def parse_gedcom_to_tree(gedcom_text: str) -> Dict[str, Any]:
                 "date": "", "dateDisplay": "", "year": None, "dateIso": "", "place": ""
             }
 
-            # Death
+            # Death & Burial
             deat_node = root.get_first("DEAT")
-            is_deceased = deat_node is not None
             death_info = parse_event_node(deat_node) if deat_node else {
                 "date": "", "dateDisplay": "", "year": None, "dateIso": "", "place": "", "cause": "", "age": ""
             }
 
-            # Burial
             buri_node = root.get_first("BURI")
             burial_info = parse_event_node(buri_node) if buri_node else {
                 "date": "", "dateDisplay": "", "year": None, "dateIso": "", "place": ""
             }
+
+            birth_year = birth_info.get("year")
+            is_deceased = (
+                (deat_node is not None)
+                or (buri_node is not None)
+                or (birth_year is not None and birth_year < 1900)
+            )
 
             # Christening / Baptism
             chr_node = root.get_first("CHR") or root.get_first("BAPM")
